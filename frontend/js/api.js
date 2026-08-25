@@ -86,3 +86,59 @@ function formatDate(dateStr) {
 function formatMoney(amount) {
   return `KES ${Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 0 })}`;
 }
+
+async function initializePayment(saleIds, customerDetails = {}) {
+  const result = await apiFetch('/payments/initialize', {
+    method: 'POST',
+    body: JSON.stringify({ saleIds, ...customerDetails })
+  });
+  return result;
+}
+
+async function verifyPayment(reference) {
+  const result = await apiFetch(`/payments/verify/${reference}`);
+  return result;
+}
+
+async function getPaymentHistory(filters = {}) {
+  const params = new URLSearchParams(filters).toString();
+  const result = await apiFetch(`/payments/history?${params}`);
+  return result;
+}
+
+async function sendWhatsAppReceipt(phone, receiptData) {
+  const result = await apiFetch('/whatsapp/send-receipt', {
+    method: 'POST',
+    body: JSON.stringify({ phone, receiptData })
+  });
+  return result;
+}
+
+async function sendWhatsAppAlert(phone, alertData) {
+  const result = await apiFetch('/whatsapp/send-alert', {
+    method: 'POST',
+    body: JSON.stringify({ phone, alertData })
+  });
+  return result;
+}
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('SW registered:', reg.scope))
+      .catch(err => console.log('SW registration failed:', err));
+  }
+}
+
+function checkOnlineStatus() {
+  const updateStatus = () => {
+    const indicator = document.getElementById('online-indicator');
+    if (indicator) {
+      indicator.textContent = navigator.onLine ? 'Online' : 'Offline';
+      indicator.className = `online-indicator ${navigator.onLine ? 'online' : 'offline'}`;
+    }
+  };
+  window.addEventListener('online', updateStatus);
+  window.addEventListener('offline', updateStatus);
+  updateStatus();
+}

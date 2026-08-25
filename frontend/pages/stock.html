@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockOS — Stock Check</title>
+  <title data-i18n="appName">StockOS — Stock Check</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
   <style>
     .check-layout {
       display: grid;
@@ -47,31 +49,50 @@
       color: var(--text-muted);
       margin-top: 3px;
     }
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <nav class="nav">
     <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
     <div class="nav-links">
-      <a href="dashboard.html">Dashboard</a>
-      <a href="inventory.html">Inventory</a>
-      <a href="sales.html">Sales</a>
-      <a href="stock.html">Stock Check</a>
-      <a href="logs.html">Logs</a>
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
     </div>
     <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
       <div class="nav-user">
         <span id="nav-username"></span>
         <span id="nav-role" class="role-badge"></span>
       </div>
-      <button class="btn-logout" onclick="logout()">Sign out</button>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
     </div>
   </nav>
 
   <div class="page">
     <div class="page-header">
-      <div class="page-title">Stock <span>Check</span></div>
-      <div class="page-sub">Count physical items · Detect discrepancies · Flag missing stock</div>
+      <div class="page-title" data-i18n="stockCheck">Stock <span>Check</span></div>
+      <div class="page-sub" data-i18n="stockCheckSub">Count physical items · Detect discrepancies · Flag missing stock</div>
     </div>
 
     <div id="alert" class="alert"></div>
@@ -80,49 +101,49 @@
       <!-- CHECK FORM -->
       <div>
         <div class="card">
-          <div class="card-title">Physical Count Verification</div>
+          <div class="card-title" data-i18n="physicalCount">Physical Count Verification</div>
           <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
             <div class="form-group">
-              <label>Item Name</label>
-              <input type="text" id="check-name" placeholder="e.g. Nike Air Max">
+              <label data-i18n="itemName">Item Name</label>
+              <input type="text" id="check-name" placeholder="e.g. Nike Air Max" data-i18n-placeholder="itemName">
             </div>
             <div class="form-group">
-              <label>Size</label>
-              <input type="text" id="check-size" placeholder="e.g. UK 10">
+              <label data-i18n="size">Size</label>
+              <input type="text" id="check-size" placeholder="e.g. UK 10" data-i18n-placeholder="size">
             </div>
             <div class="form-group">
-              <label>Physical Count (what you actually see)</label>
-              <input type="number" id="check-counted" placeholder="0" min="0">
+              <label data-i18n="physicalCount">Physical Count (what you actually see)</label>
+              <input type="number" id="check-counted" placeholder="0" min="0" data-i18n-placeholder="physicalCount">
             </div>
-            <button class="btn btn-primary btn-full" onclick="doStockCheck()">
+            <button class="btn btn-primary btn-full" onclick="doStockCheck()" data-i18n="checkStock">
               Run Stock Check
             </button>
           </div>
 
           <div class="result-panel" id="result-panel">
-            <div class="card-title" style="margin-bottom: 12px;">Check Result</div>
+            <div class="card-title" style="margin-bottom: 12px;" data-i18n="checkResult">Check Result</div>
             <div class="result-row">
-              <span class="result-label">Item</span>
+              <span class="result-label" data-i18n="itemNameLabel">Item</span>
               <span class="result-value" id="res-name">—</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Size</span>
+              <span class="result-label" data-i18n="sizeLabel">Size</span>
               <span class="result-value" id="res-size">—</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Expected (system)</span>
+              <span class="result-label" data-i18n="systemCount">Expected (system)</span>
               <span class="result-value" id="res-expected">—</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Counted (physical)</span>
+              <span class="result-label" data-i18n="physicalCount">Counted (physical)</span>
               <span class="result-value" id="res-counted">—</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Missing</span>
+              <span class="result-label" data-i18n="missing">Missing</span>
               <span class="result-value bad" id="res-missing">—</span>
             </div>
             <div class="result-row" id="surplus-row" style="display:none">
-              <span class="result-label">Surplus</span>
+              <span class="result-label" data-i18n="surplus">Surplus</span>
               <span class="result-value warn" id="res-surplus">—</span>
             </div>
           </div>
@@ -131,14 +152,15 @@
 
       <!-- MISSING ITEMS -->
       <div class="card">
-        <div class="card-title">Missing Stock Summary</div>
+        <div class="card-title" data-i18n="missingItems">Missing Stock Summary</div>
         <div id="missing-content">
-          <div class="loading"><div class="spinner"></div> Loading...</div>
+          <div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div>
         </div>
       </div>
     </div>
   </div>
 
+  <script src="../js/i18n.js"></script>
   <script src="../js/api.js"></script>
   <script>
     if (!requireAuth()) throw new Error();
@@ -150,7 +172,7 @@
       const counted = document.getElementById('check-counted').value;
 
       if (!name || !size || counted === '') {
-        showAlert('alert', 'All fields required', 'danger');
+        showAlert('alert', t('error') + ': ' + t('itemName') + ', ' + t('size') + ', ' + t('physicalCount') + ' required', 'danger');
         return;
       }
 
@@ -187,7 +209,7 @@
 
         loadMissingItems();
       } else {
-        showAlert('alert', result?.data?.msg || 'Check failed', 'danger');
+        showAlert('alert', result?.data?.msg || t('error'), 'danger');
       }
     }
 
@@ -197,7 +219,7 @@
 
       if (result?.ok) {
         if (result.data.length === 0) {
-          container.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><p>No missing items — all accounted for</p></div>`;
+          container.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><p data-i18n="noMissing">No missing items — all accounted for</p></div>`;
           return;
         }
 
@@ -213,10 +235,10 @@
           <table>
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Size</th>
-                <th>Missing Count</th>
-                <th>Est. Loss</th>
+                <th data-i18n="itemName">Item</th>
+                <th data-i18n="size">Size</th>
+                <th data-i18n="missingCount">Missing Count</th>
+                <th data-i18n="estimatedLoss">Est. Loss</th>
               </tr>
             </thead>
             <tbody>
@@ -235,6 +257,12 @@
     }
 
     loadMissingItems();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
   </script>
 </body>
 </html>

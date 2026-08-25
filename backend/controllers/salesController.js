@@ -1,9 +1,10 @@
 const Item = require('../models/Item');
 const Log = require('../models/Log');
+const Payment = require('../models/Payment');
 
 exports.makeSale = async (req, res) => {
   try {
-    const { name, size, quantity } = req.body;
+    const { name, size, quantity, paymentMethod, paymentDetails } = req.body;
 
     if (!name || !size || !quantity) {
       return res.status(400).json({ msg: 'name, size, and quantity required' });
@@ -18,6 +19,27 @@ exports.makeSale = async (req, res) => {
     }
 
     const itemIds = available.map(i => i._id);
+    const amount = available.reduce((sum, item) => sum + item.price, 0);
+
+    if (paymentMethod === 'paystack') {
+      const reference = `SALE_${Date.now()}_${require('crypto').randomBytes(4).toString('hex').toUpperCase()}`;
+
+      const payment = await Payment.create({
+        reference,
+        amount,
+        currency: 'KES',
+        status: 'pending',
+        customer: paymentDetails?.customer || {},
+        metadata: { saleIds: itemIds, userId: req.user.id }
+      });
+
+      return res.json({
+        msg: 'Sale pending payment',
+        payment: { reference: payment.reference, amount: payment.amount },
+        items: available,
+        requiresPayment: true
+      });
+    }
 
     await Item.updateMany(
       { _id: { $in: itemIds } },
@@ -29,13 +51,14 @@ exports.makeSale = async (req, res) => {
         action: 'SALE',
         itemId: item._id,
         userId: req.user.id,
-        details: `Sold ${name} size ${size} @ KES ${item.price}`
+        details: `Sold ${name} size ${size} @ KES ${item.price} (cash)`
       });
     }
 
     res.json({
       msg: `${quantity} item(s) sold successfully`,
-      soldItems: itemIds
+      soldItems: itemIds,
+      requiresPayment: false
     });
   } catch (err) {
     res.status(500).json({ msg: 'Server error', error: err.message });

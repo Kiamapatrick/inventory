@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockOS — Activity Logs</title>
+  <title data-i18n="appName">StockOS — Activity Logs</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
   <style>
     .filter-bar {
       display: flex;
@@ -37,66 +39,86 @@
       color: var(--text-muted);
       margin-left: auto;
     }
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <nav class="nav">
     <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
     <div class="nav-links">
-      <a href="dashboard.html">Dashboard</a>
-      <a href="inventory.html">Inventory</a>
-      <a href="sales.html">Sales</a>
-      <a href="stock.html">Stock Check</a>
-      <a href="logs.html">Logs</a>
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
     </div>
     <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
       <div class="nav-user">
         <span id="nav-username"></span>
         <span id="nav-role" class="role-badge"></span>
       </div>
-      <button class="btn-logout" onclick="logout()">Sign out</button>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
     </div>
   </nav>
 
   <div class="page">
     <div class="page-header">
-      <div class="page-title">Activity <span>Logs</span></div>
-      <div class="page-sub">Full audit trail of all actions taken in the system</div>
+      <div class="page-title" data-i18n="auditLogs">Activity <span>Logs</span></div>
+      <div class="page-sub" data-i18n="logsSub">Full audit trail of all actions taken in the system</div>
     </div>
 
     <div class="card">
       <div class="filter-bar">
-        <div class="card-title" style="margin-bottom: 0;">Filter by action:</div>
+        <div class="card-title" style="margin-bottom: 0;" data-i18n="filterByAction">Filter by action:</div>
         <select id="filter-action" onchange="loadLogs()">
-          <option value="">All Actions</option>
-          <option value="SALE">Sales</option>
-          <option value="STOCK_ADD">Stock Added</option>
-          <option value="STOCK_CHECK">Stock Checks</option>
-          <option value="MARK_MISSING">Marked Missing</option>
+          <option value="" data-i18n="all">All Actions</option>
+          <option value="SALE" data-i18n="sales">Sales</option>
+          <option value="STOCK_ADD" data-i18n="stockAdded">Stock Added</option>
+          <option value="STOCK_CHECK" data-i18n="stockChecks">Stock Checks</option>
+          <option value="MARK_MISSING" data-i18n="markedMissing">Marked Missing</option>
         </select>
         <span class="log-count" id="log-count"></span>
-        <button class="btn btn-secondary" onclick="loadLogs()" style="padding: 8px 14px; font-size: 12px; margin-left: auto;">↻ Refresh</button>
+        <button class="btn btn-secondary" onclick="loadLogs()" style="padding: 8px 14px; font-size: 12px; margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Action</th>
-              <th>Details</th>
-              <th>Item SKU</th>
-              <th>User</th>
-              <th>Timestamp</th>
+              <th data-i18n="action">Action</th>
+              <th data-i18n="details">Details</th>
+              <th data-i18n="sku">Item SKU</th>
+              <th data-i18n="user">User</th>
+              <th data-i18n="timestamp">Timestamp</th>
             </tr>
           </thead>
           <tbody id="logs-body">
-            <tr><td colspan="5"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+            <tr><td colspan="5"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <script src="../js/i18n.js"></script>
   <script src="../js/api.js"></script>
   <script>
     if (!requireAuth()) throw new Error();
@@ -109,10 +131,10 @@
       const tbody = document.getElementById('logs-body');
 
       if (result?.ok) {
-        document.getElementById('log-count').textContent = `${result.data.length} entries`;
+        document.getElementById('log-count').textContent = `${result.data.length} ${t('entries')}`;
 
         if (!result.data.length) {
-          tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📋</div><p>No logs found</p></div></td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📋</div><p data-i18n="noLogs">No logs found</p></div></td></tr>`;
           return;
         }
 
@@ -132,6 +154,12 @@
     }
 
     loadLogs();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Payment</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--bg);
+    }
+    .payment-wrap {
+      width: 100%;
+      max-width: 500px;
+      padding: 20px;
+    }
+    .payment-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+    }
+    .payment-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+    }
+    .payment-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .payment-subtitle {
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+    .payment-details {
+      background: var(--bg);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-label { color: var(--text-muted); }
+    .detail-value { font-weight: 600; font-family: var(--mono); }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+    }
+    .btn-group .btn { flex: 1; }
+    .lang-selector {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="lang-selector">
+    <select id="language-selector" aria-label="Language">
+      <option value="en" data-i18n="english">English</option>
+      <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+    </select>
+  </div>
+
+  <div class="payment-wrap">
+    <div class="payment-card" id="payment-card">
+      <div class="payment-icon" id="payment-icon">⏳</div>
+      <h1 class="payment-title" id="payment-title" data-i18n="paymentPending">Payment Pending</h1>
+      <p class="payment-subtitle" id="payment-subtitle">Redirecting to Paystack...</p>
+
+      <div class="payment-details" id="payment-details" style="display: none;">
+        <div class="detail-row">
+          <span class="detail-label" data-i18n="reference">Reference</span>
+          <span class="detail-value" id="detail-reference">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label" data-i18n="amount">Amount</span>
+          <span class="detail-value" id="detail-amount">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label" data-i18n="status">Status</span>
+          <span class="detail-value" id="detail-status">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label" data-i18n="channel">Channel</span>
+          <span class="detail-value" id="detail-channel">—</span>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" id="verify-btn" onclick="verifyPayment()" style="display: none;" data-i18n="verifyPayment">Verify Payment</button>
+        <button class="btn btn-secondary" onclick="goToDashboard()" data-i18n="dashboard">Go to Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const reference = urlParams.get('reference');
+
+    async function verifyPayment() {
+      if (!reference) return;
+
+      const verifyBtn = document.getElementById('verify-btn');
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = t('loading');
+
+      const result = await apiFetch(`/payments/verify/${reference}`);
+
+      if (result?.ok) {
+        updateUI(result.data);
+      } else {
+        showError(result?.data?.msg || t('error'));
+      }
+
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = t('verifyPayment');
+    }
+
+    function updateUI(payment) {
+      const icon = document.getElementById('payment-icon');
+      const title = document.getElementById('payment-title');
+      const subtitle = document.getElementById('payment-subtitle');
+      const details = document.getElementById('payment-details');
+      const verifyBtn = document.getElementById('verify-btn');
+
+      details.style.display = 'block';
+      document.getElementById('detail-reference').textContent = payment.reference;
+      document.getElementById('detail-amount').textContent = formatMoney(payment.amount);
+      document.getElementById('detail-status').textContent = payment.status;
+      document.getElementById('detail-channel').textContent = payment.channel || '—';
+
+      if (payment.status === 'success') {
+        icon.textContent = '✅';
+        title.textContent = t('paymentSuccess');
+        subtitle.textContent = t('paymentSuccessDesc');
+        verifyBtn.style.display = 'none';
+      } else if (payment.status === 'failed') {
+        icon.textContent = '❌';
+        title.textContent = t('paymentFailed');
+        subtitle.textContent = t('paymentFailedDesc');
+        verifyBtn.style.display = 'inline-block';
+      } else {
+        icon.textContent = '⏳';
+        title.textContent = t('paymentPending');
+        subtitle.textContent = t('paymentPendingDesc');
+        verifyBtn.style.display = 'inline-block';
+      }
+    }
+
+    function showError(msg) {
+      const icon = document.getElementById('payment-icon');
+      const title = document.getElementById('payment-title');
+      const subtitle = document.getElementById('payment-subtitle');
+      icon.textContent = '❌';
+      title.textContent = t('paymentFailed');
+      subtitle.textContent = msg;
+    }
+
+    function goToDashboard() {
+      window.location.href = 'dashboard.html';
+    }
+
+    // Auto-verify on load if reference exists
+    if (reference) {
+      verifyPayment();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+  </script>
+</body>
+</html>

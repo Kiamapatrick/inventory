@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockOS — Login</title>
+  <title data-i18n="appName">StockOS — Login</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
   <style>
     body {
       display: flex;
@@ -98,44 +100,69 @@
       color: var(--text-dim);
       font-family: var(--mono);
     }
+
+    .lang-selector {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+    }
+
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
+  <div class="lang-selector">
+    <select id="language-selector" aria-label="Language">
+      <option value="en" data-i18n="english">English</option>
+      <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+    </select>
+  </div>
+
   <div class="login-wrap">
     <div class="login-logo">
       <h1>Stock<span>OS</span></h1>
-      <p>Inventory Management System</p>
+      <p data-i18n="tagline">Inventory Management System</p>
     </div>
 
     <div class="login-card">
       <div class="tab-toggle">
-        <button class="tab-btn active" id="tab-login" onclick="setTab('login')">Sign In</button>
-        <button class="tab-btn" id="tab-register" onclick="setTab('register')">Register</button>
+        <button class="tab-btn active" id="tab-login" onclick="setTab('login')" data-i18n="login">Sign In</button>
+        <button class="tab-btn" id="tab-register" onclick="setTab('register')" data-i18n="register">Register</button>
       </div>
 
       <div id="alert" class="alert"></div>
 
       <div class="form-stack">
         <div class="form-group">
-          <label>Username</label>
-          <input type="text" id="username" placeholder="your_username" autocomplete="username">
+          <label data-i18n="username">Username</label>
+          <input type="text" id="username" placeholder="your_username" autocomplete="username" data-i18n-placeholder="username">
         </div>
 
         <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+          <label data-i18n="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" data-i18n-placeholder="password">
         </div>
 
         <div class="form-group register-only" id="role-group">
-          <label>Role</label>
+          <label data-i18n="role">Role</label>
           <select id="role">
-            <option value="staff">Staff</option>
-            <option value="owner">Owner</option>
+            <option value="staff" data-i18n="roleStaff">Staff</option>
+            <option value="owner" data-i18n="roleOwner">Owner</option>
           </select>
         </div>
 
         <button class="btn btn-primary btn-full" onclick="handleSubmit()">
-          <span id="btn-label">Sign In</span>
+          <span id="btn-label" data-i18n="login">Sign In</span>
         </button>
       </div>
     </div>
@@ -143,6 +170,7 @@
     <div class="login-footer">StockOS v1.0 · Inventory Control</div>
   </div>
 
+  <script src="../js/i18n.js"></script>
   <script src="../js/api.js"></script>
   <script>
     let mode = 'login';
@@ -156,7 +184,9 @@
       document.getElementById('tab-register').classList.toggle('active', tab === 'register');
       const roleGroup = document.getElementById('role-group');
       roleGroup.classList.toggle('show', tab === 'register');
-      document.getElementById('btn-label').textContent = tab === 'login' ? 'Sign In' : 'Create Account';
+      const btnLabel = document.getElementById('btn-label');
+      btnLabel.textContent = tab === 'login' ? t('login') : t('createAccount');
+      btnLabel.dataset.i18n = tab === 'login' ? 'login' : 'createAccount';
     }
 
     async function handleSubmit() {
@@ -165,7 +195,7 @@
       const role = document.getElementById('role').value;
 
       if (!username || !password) {
-        showAlert('alert', 'Username and password required', 'danger');
+        showAlert('alert', t('error') + ': ' + t('username') + ' ' + t('password') + ' required', 'danger');
         return;
       }
 
@@ -184,12 +214,19 @@
         localStorage.setItem('user', JSON.stringify(result.data.user));
         window.location.href = 'dashboard.html';
       } else {
-        showAlert('alert', result.data.msg || 'Authentication failed', 'danger');
+        showAlert('alert', result.data.msg || t('error'), 'danger');
       }
     }
 
     document.addEventListener('keypress', e => {
       if (e.key === 'Enter') handleSubmit();
+    });
+
+    // Initialize i18n
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
     });
   </script>
 </body>

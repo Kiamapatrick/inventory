@@ -104,3 +104,48 @@ PORT=5000
 - SKUs are auto-generated: `ITEMNAME-SIZE-TIMESTAMP-INDEX`
 - JWT tokens expire after 24 hours
 - Frontend expects backend on `http://localhost:5000` (edit `API_BASE` in `js/api.js` to change)
+
+## Kenya Market Roadmap
+
+### Phase 0 — Core (Complete)
+- Inventory management with auto-generated SKUs
+- Sales recording by name and size
+- Stock checks with missing item detection
+- Audit logs for all actions
+- JWT authentication with owner/staff roles
+- Dashboard with real-time statistics
+- KES currency support
+
+### Phase 1 — Foundation (In Progress)
+- Paystack integration for payments (M-Pesa, Card, Bank Transfer)
+- Offline-first PWA with service worker and IndexedDB
+- Kiswahili and English language support (i18n)
+- WhatsApp Business API for notifications and receipts
+- Payment webhook handling and reconciliation
+
+### Phase 2 — Compliance and Credit (Planned)
+- KRA TIMS integration for VAT-compliant invoices
+- Credit accounts and customer ledger
+- Automated payment reminders via SMS and WhatsApp
+- KRA reports (Z-report, VAT return)
+
+### Phase 3 — Scale and Channels (Planned)
+- Multi-location and agent management
+- USSD and SMS fallback via Africa's Talking
+- Camera-based barcode and QR code scanning
+- Supplier portal for B2B ordering
+- Digital receipt delivery (WhatsApp, Email, SMS)
+
+### Phase 4 — Intelligence (Future)
+- Kiswahili voice commands
+- Smart stock alerts with velocity-based thresholds
+- Demand forecasting for reorder points
+- Advanced analytics (cohort, ABC analysis, margins)
+- Mobile app wrapper
+
+### Technical Debt (Ongoing)
+- Unit, integration, and end-to-end testing
+- CI/CD pipeline with GitHub Actions
+- Monitoring and error tracking
+- Security hardening and audits
+- API documentation with OpenAPI/Swagger

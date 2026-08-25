@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockOS — Inventory</title>
+  <title data-i18n="appName">StockOS — Inventory</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
   <style>
     .inventory-layout {
       display: grid;
@@ -44,31 +46,50 @@
     .dot-green { background: var(--success); }
     .dot-yellow { background: var(--accent); }
     .dot-red { background: var(--danger); }
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <nav class="nav">
     <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
     <div class="nav-links">
-      <a href="dashboard.html">Dashboard</a>
-      <a href="inventory.html">Inventory</a>
-      <a href="sales.html">Sales</a>
-      <a href="stock.html">Stock Check</a>
-      <a href="logs.html">Logs</a>
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
     </div>
     <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
       <div class="nav-user">
         <span id="nav-username"></span>
         <span id="nav-role" class="role-badge"></span>
       </div>
-      <button class="btn-logout" onclick="logout()">Sign out</button>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
     </div>
   </nav>
 
   <div class="page">
     <div class="page-header">
-      <div class="page-title">Inventory <span>Management</span></div>
-      <div class="page-sub">Add stock · View grouped items · Track by SKU</div>
+      <div class="page-title" data-i18n="inventory">Inventory <span data-i18n="management">Management</span></div>
+      <div class="page-sub" data-i18n="inventorySub">Add stock · View grouped items · Track by SKU</div>
     </div>
 
     <div id="alert" class="alert"></div>
@@ -76,25 +97,25 @@
     <div class="inventory-layout">
       <!-- ADD STOCK FORM -->
       <div class="card add-form">
-        <div class="card-title">Add New Stock</div>
+        <div class="card-title" data-i18n="addItem">Add New Stock</div>
         <div class="form-stack">
           <div class="form-group">
-            <label>Item Name</label>
-            <input type="text" id="item-name" placeholder="e.g. Nike Air Max">
+            <label data-i18n="itemName">Item Name</label>
+            <input type="text" id="item-name" placeholder="e.g. Nike Air Max" data-i18n-placeholder="itemName">
           </div>
           <div class="form-group">
-            <label>Size</label>
-            <input type="text" id="item-size" placeholder="e.g. UK 10, S, 32x32">
+            <label data-i18n="size">Size</label>
+            <input type="text" id="item-size" placeholder="e.g. UK 10, S, 32x32" data-i18n-placeholder="size">
           </div>
           <div class="form-group">
-            <label>Price (KES)</label>
-            <input type="number" id="item-price" placeholder="0" min="0">
+            <label data-i18n="price">Price (KES)</label>
+            <input type="number" id="item-price" placeholder="0" min="0" data-i18n-placeholder="price">
           </div>
           <div class="form-group">
-            <label>Quantity</label>
-            <input type="number" id="item-qty" placeholder="1" min="1" value="1">
+            <label data-i18n="quantity">Quantity</label>
+            <input type="number" id="item-qty" placeholder="1" min="1" value="1" data-i18n-placeholder="quantity">
           </div>
-          <button class="btn btn-primary btn-full" onclick="addStock()">
+          <button class="btn btn-primary btn-full" onclick="addStock()" data-i18n="add">
             + Add to Inventory
           </button>
         </div>
@@ -102,26 +123,26 @@
 
       <!-- INVENTORY TABLE -->
       <div class="card">
-        <div class="card-title">Current Stock — Grouped by Item & Size</div>
+        <div class="card-title" data-i18n="currentStock">Current Stock — Grouped by Item & Size</div>
         <div class="filter-bar">
-          <input type="text" id="filter-name" placeholder="Filter by name..." oninput="filterItems()">
-          <button class="btn btn-secondary" onclick="loadInventory()" style="padding: 8px 14px; font-size: 12px;">↻ Refresh</button>
+          <input type="text" id="filter-name" placeholder="Filter by name..." oninput="filterItems()" data-i18n-placeholder="search">
+          <button class="btn btn-secondary" onclick="loadInventory()" style="padding: 8px 14px; font-size: 12px;" data-i18n="refresh">↻ Refresh</button>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Size</th>
-                <th>Price</th>
-                <th>In Stock</th>
-                <th>Sold</th>
-                <th>Missing</th>
-                <th>Total</th>
+                <th data-i18n="itemName">Item</th>
+                <th data-i18n="size">Size</th>
+                <th data-i18n="price">Price</th>
+                <th data-i18n="inStock">In Stock</th>
+                <th data-i18n="sold">Sold</th>
+                <th data-i18n="missing">Missing</th>
+                <th data-i18n="total">Total</th>
               </tr>
             </thead>
             <tbody id="inventory-body">
-              <tr><td colspan="7"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+              <tr><td colspan="7"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
             </tbody>
           </table>
         </div>
@@ -129,6 +150,7 @@
     </div>
   </div>
 
+  <script src="../js/i18n.js"></script>
   <script src="../js/api.js"></script>
   <script>
     if (!requireAuth()) throw new Error();
@@ -143,7 +165,7 @@
       const quantity = document.getElementById('item-qty').value;
 
       if (!name || !size || !price || !quantity) {
-        showAlert('alert', 'All fields are required', 'danger');
+        showAlert('alert', t('error') + ': ' + t('addItem') + ' - all fields required', 'danger');
         return;
       }
 
@@ -153,14 +175,14 @@
       });
 
       if (result?.ok) {
-        showAlert('alert', result.data.msg, 'success');
+        showAlert('alert', t('success') + ': ' + result.data.msg, 'success');
         document.getElementById('item-name').value = '';
         document.getElementById('item-size').value = '';
         document.getElementById('item-price').value = '';
         document.getElementById('item-qty').value = '1';
         loadInventory();
       } else {
-        showAlert('alert', result?.data?.msg || 'Failed to add stock', 'danger');
+        showAlert('alert', result?.data?.msg || t('error'), 'danger');
       }
     }
 
@@ -175,7 +197,7 @@
     function renderItems(items) {
       const tbody = document.getElementById('inventory-body');
       if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📦</div><p>No items found</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📦</div><p data-i18n="noItemsFound">No items found</p></div></td></tr>`;
         return;
       }
 
@@ -216,6 +238,12 @@
     }
 
     loadInventory();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
   </script>
 </body>
 </html>

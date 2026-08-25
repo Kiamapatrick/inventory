@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockOS — Dashboard</title>
+  <title data-i18n="appName">StockOS — Dashboard</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
   <style>
     .revenue-block {
       display: flex;
@@ -67,48 +69,67 @@
       font-family: var(--mono);
       margin-top: 2px;
     }
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <nav class="nav">
     <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
     <div class="nav-links">
-      <a href="dashboard.html">Dashboard</a>
-      <a href="inventory.html">Inventory</a>
-      <a href="sales.html">Sales</a>
-      <a href="stock.html">Stock Check</a>
-      <a href="logs.html">Logs</a>
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
     </div>
     <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
       <div class="nav-user">
         <span id="nav-username"></span>
         <span id="nav-role" class="role-badge"></span>
       </div>
-      <button class="btn-logout" onclick="logout()">Sign out</button>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
     </div>
   </nav>
 
   <div class="page">
     <div class="page-header">
-      <div class="page-title">Dashboard <span>Overview</span></div>
+      <div class="page-title" data-i18n="dashboard">Dashboard <span data-i18n="overview">Overview</span></div>
       <div class="page-sub">Real-time inventory status · <span id="current-date"></span></div>
     </div>
 
     <div class="stats-grid" id="stats-grid">
       <div class="stat-card green">
-        <div class="stat-label">In Stock</div>
+        <div class="stat-label" data-i18n="inStock">In Stock</div>
         <div class="stat-value" id="stat-in-stock">—</div>
       </div>
       <div class="stat-card yellow">
-        <div class="stat-label">Total Sold</div>
+        <div class="stat-label" data-i18n="sold">Total Sold</div>
         <div class="stat-value" id="stat-sold">—</div>
       </div>
       <div class="stat-card orange">
-        <div class="stat-label">Revenue</div>
+        <div class="stat-label" data-i18n="revenue">Revenue</div>
         <div class="stat-value" id="stat-revenue" style="font-size:22px; padding-top:6px;">—</div>
       </div>
       <div class="stat-card red">
-        <div class="stat-label">Missing</div>
+        <div class="stat-label" data-i18n="missing">Missing</div>
         <div class="stat-value" id="stat-missing">—</div>
       </div>
     </div>
@@ -117,46 +138,47 @@
       <a href="inventory.html" class="quick-card">
         <div class="quick-icon">📦</div>
         <div>
-          <div class="quick-label">Add Stock</div>
-          <div class="quick-desc">Add new inventory items</div>
+          <div class="quick-label" data-i18n="addItem">Add Stock</div>
+          <div class="quick-desc" data-i18n="addItemDesc">Add new inventory items</div>
         </div>
       </a>
       <a href="sales.html" class="quick-card">
         <div class="quick-icon">💰</div>
         <div>
-          <div class="quick-label">Record Sale</div>
-          <div class="quick-desc">Mark items as sold</div>
+          <div class="quick-label" data-i18n="recordSale">Record Sale</div>
+          <div class="quick-desc" data-i18n="recordSaleDesc">Mark items as sold</div>
         </div>
       </a>
       <a href="stock.html" class="quick-card">
         <div class="quick-icon">📊</div>
         <div>
-          <div class="quick-label">Stock Check</div>
-          <div class="quick-desc">Verify physical counts</div>
+          <div class="quick-label" data-i18n="stockCheck">Stock Check</div>
+          <div class="quick-desc" data-i18n="stockCheckDesc">Verify physical counts</div>
         </div>
       </a>
     </div>
 
     <div class="card">
-      <div class="card-title">Recent Activity</div>
+      <div class="card-title" data-i18n="recentActivity">Recent Activity</div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Action</th>
-              <th>Details</th>
-              <th>User</th>
-              <th>Time</th>
+              <th data-i18n="action">Action</th>
+              <th data-i18n="details">Details</th>
+              <th data-i18n="user">User</th>
+              <th data-i18n="timestamp">Time</th>
             </tr>
           </thead>
           <tbody id="logs-body">
-            <tr><td colspan="4"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+            <tr><td colspan="4"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <script src="../js/i18n.js"></script>
   <script src="../js/api.js"></script>
   <script>
     if (!requireAuth()) throw new Error('Not authenticated');
@@ -188,11 +210,17 @@
           </tr>
         `).join('');
       } else {
-        tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">📋</div><p>No activity yet</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">📋</div><p data-i18n="noActivity">No activity yet</p></div></td></tr>`;
       }
     }
 
     loadDashboard();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
   </script>
 </body>
 </html>
