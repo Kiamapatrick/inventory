@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockOS — Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .revenue-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .revenue-value {
+      font-size: 13px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+    }
+    .logs-table td:first-child { font-family: var(--mono); font-size: 12px; }
+    .log-action {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: 0.5px;
+    }
+    .log-SALE { background: rgba(71,255,160,0.1); color: var(--success); }
+    .log-STOCK_ADD { background: rgba(232,255,71,0.1); color: var(--accent); }
+    .log-STOCK_CHECK { background: rgba(255,107,53,0.15); color: var(--accent2); }
+    .log-MARK_MISSING { background: rgba(255,59,59,0.1); color: var(--danger); }
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .quick-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: all 0.15s;
+    }
+    .quick-card:hover {
+      border-color: var(--accent);
+      background: rgba(232,255,71,0.04);
+    }
+    .quick-icon {
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .quick-label {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .quick-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="sales.html">Sales</a>
+      <a href="stock.html">Stock Check</a>
+      <a href="logs.html">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title">Dashboard <span>Overview</span></div>
+      <div class="page-sub">Real-time inventory status · <span id="current-date"></span></div>
+    </div>
+
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card green">
+        <div class="stat-label">In Stock</div>
+        <div class="stat-value" id="stat-in-stock">—</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Total Sold</div>
+        <div class="stat-value" id="stat-sold">—</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Revenue</div>
+        <div class="stat-value" id="stat-revenue" style="font-size:22px; padding-top:6px;">—</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Missing</div>
+        <div class="stat-value" id="stat-missing">—</div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <a href="inventory.html" class="quick-card">
+        <div class="quick-icon">📦</div>
+        <div>
+          <div class="quick-label">Add Stock</div>
+          <div class="quick-desc">Add new inventory items</div>
+        </div>
+      </a>
+      <a href="sales.html" class="quick-card">
+        <div class="quick-icon">💰</div>
+        <div>
+          <div class="quick-label">Record Sale</div>
+          <div class="quick-desc">Mark items as sold</div>
+        </div>
+      </a>
+      <a href="stock.html" class="quick-card">
+        <div class="quick-icon">📊</div>
+        <div>
+          <div class="quick-label">Stock Check</div>
+          <div class="quick-desc">Verify physical counts</div>
+        </div>
+      </a>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent Activity</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Details</th>
+              <th>User</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+            <tr><td colspan="4"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error('Not authenticated');
+    setupNav();
+
+    document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-KE', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+
+    async function loadDashboard() {
+      const summaryRes = await apiFetch('/stock/summary');
+      if (summaryRes?.ok) {
+        const { inStock, sold, missing, totalRevenue } = summaryRes.data;
+        document.getElementById('stat-in-stock').textContent = inStock;
+        document.getElementById('stat-sold').textContent = sold;
+        document.getElementById('stat-missing').textContent = missing;
+        document.getElementById('stat-revenue').textContent = formatMoney(totalRevenue);
+      }
+
+      const logsRes = await apiFetch('/logs?limit=20');
+      const tbody = document.getElementById('logs-body');
+      if (logsRes?.ok && logsRes.data.length > 0) {
+        tbody.innerHTML = logsRes.data.map(log => `
+          <tr>
+            <td><span class="log-action log-${log.action}">${log.action.replace('_', ' ')}</span></td>
+            <td class="mono" style="font-size:12px; color: var(--text-muted)">${log.details || '—'}</td>
+            <td>${log.userId?.username || '—'}</td>
+            <td class="mono" style="font-size:11px; color: var(--text-muted)">${formatDate(log.timestamp)}</td>
+          </tr>
+        `).join('');
+      } else {
+        tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">📋</div><p>No activity yet</p></div></td></tr>`;
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

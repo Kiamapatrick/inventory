@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockOS — Activity Logs</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .log-action {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: 0.5px;
+    }
+    .log-SALE { background: rgba(71,255,160,0.1); color: var(--success); }
+    .log-STOCK_ADD { background: rgba(232,255,71,0.1); color: var(--accent); }
+    .log-STOCK_CHECK { background: rgba(255,107,53,0.15); color: var(--accent2); }
+    .log-MARK_MISSING { background: rgba(255,59,59,0.1); color: var(--danger); }
+    .log-count {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="sales.html">Sales</a>
+      <a href="stock.html">Stock Check</a>
+      <a href="logs.html">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title">Activity <span>Logs</span></div>
+      <div class="page-sub">Full audit trail of all actions taken in the system</div>
+    </div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <div class="card-title" style="margin-bottom: 0;">Filter by action:</div>
+        <select id="filter-action" onchange="loadLogs()">
+          <option value="">All Actions</option>
+          <option value="SALE">Sales</option>
+          <option value="STOCK_ADD">Stock Added</option>
+          <option value="STOCK_CHECK">Stock Checks</option>
+          <option value="MARK_MISSING">Marked Missing</option>
+        </select>
+        <span class="log-count" id="log-count"></span>
+        <button class="btn btn-secondary" onclick="loadLogs()" style="padding: 8px 14px; font-size: 12px; margin-left: auto;">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Details</th>
+              <th>Item SKU</th>
+              <th>User</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+            <tr><td colspan="5"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    async function loadLogs() {
+      const action = document.getElementById('filter-action').value;
+      const url = `/logs?limit=100${action ? `&action=${action}` : ''}`;
+      const result = await apiFetch(url);
+      const tbody = document.getElementById('logs-body');
+
+      if (result?.ok) {
+        document.getElementById('log-count').textContent = `${result.data.length} entries`;
+
+        if (!result.data.length) {
+          tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📋</div><p>No logs found</p></div></td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = result.data.map(log => `
+          <tr>
+            <td><span class="log-action log-${log.action}">${log.action.replace('_', ' ')}</span></td>
+            <td style="font-size: 12px; color: var(--text-muted); font-family: var(--mono); max-width: 300px;">${log.details || '—'}</td>
+            <td style="font-size: 10px; color: var(--text-dim); font-family: var(--mono);">${log.itemId?.sku || '—'}</td>
+            <td>
+              <span style="font-size: 13px">${log.userId?.username || 'Unknown'}</span>
+              ${log.userId?.role ? `<span class="role-badge ${log.userId.role}" style="margin-left: 6px">${log.userId.role}</span>` : ''}
+            </td>
+            <td style="font-size: 11px; color: var(--text-muted); font-family: var(--mono);">${formatDate(log.timestamp)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    loadLogs();
+  </script>
+</body>
+</html>

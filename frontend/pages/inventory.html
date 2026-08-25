@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockOS — Inventory</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .inventory-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .add-form .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .item-name { font-weight: 700; }
+    .item-sku { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .count-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+    .dot-green { background: var(--success); }
+    .dot-yellow { background: var(--accent); }
+    .dot-red { background: var(--danger); }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="sales.html">Sales</a>
+      <a href="stock.html">Stock Check</a>
+      <a href="logs.html">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title">Inventory <span>Management</span></div>
+      <div class="page-sub">Add stock · View grouped items · Track by SKU</div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="inventory-layout">
+      <!-- ADD STOCK FORM -->
+      <div class="card add-form">
+        <div class="card-title">Add New Stock</div>
+        <div class="form-stack">
+          <div class="form-group">
+            <label>Item Name</label>
+            <input type="text" id="item-name" placeholder="e.g. Nike Air Max">
+          </div>
+          <div class="form-group">
+            <label>Size</label>
+            <input type="text" id="item-size" placeholder="e.g. UK 10, S, 32x32">
+          </div>
+          <div class="form-group">
+            <label>Price (KES)</label>
+            <input type="number" id="item-price" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label>Quantity</label>
+            <input type="number" id="item-qty" placeholder="1" min="1" value="1">
+          </div>
+          <button class="btn btn-primary btn-full" onclick="addStock()">
+            + Add to Inventory
+          </button>
+        </div>
+      </div>
+
+      <!-- INVENTORY TABLE -->
+      <div class="card">
+        <div class="card-title">Current Stock — Grouped by Item & Size</div>
+        <div class="filter-bar">
+          <input type="text" id="filter-name" placeholder="Filter by name..." oninput="filterItems()">
+          <button class="btn btn-secondary" onclick="loadInventory()" style="padding: 8px 14px; font-size: 12px;">↻ Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Size</th>
+                <th>Price</th>
+                <th>In Stock</th>
+                <th>Sold</th>
+                <th>Missing</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body">
+              <tr><td colspan="7"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allItems = [];
+
+    async function addStock() {
+      const name = document.getElementById('item-name').value.trim();
+      const size = document.getElementById('item-size').value.trim();
+      const price = document.getElementById('item-price').value;
+      const quantity = document.getElementById('item-qty').value;
+
+      if (!name || !size || !price || !quantity) {
+        showAlert('alert', 'All fields are required', 'danger');
+        return;
+      }
+
+      const result = await apiFetch('/items/add', {
+        method: 'POST',
+        body: JSON.stringify({ name, size, price: parseFloat(price), quantity: parseInt(quantity) })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', result.data.msg, 'success');
+        document.getElementById('item-name').value = '';
+        document.getElementById('item-size').value = '';
+        document.getElementById('item-price').value = '';
+        document.getElementById('item-qty').value = '1';
+        loadInventory();
+      } else {
+        showAlert('alert', result?.data?.msg || 'Failed to add stock', 'danger');
+      }
+    }
+
+    function filterItems() {
+      const q = document.getElementById('filter-name').value.toLowerCase();
+      const filtered = allItems.filter(i =>
+        i._id.name.toLowerCase().includes(q) || i._id.size.toLowerCase().includes(q)
+      );
+      renderItems(filtered);
+    }
+
+    function renderItems(items) {
+      const tbody = document.getElementById('inventory-body');
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📦</div><p>No items found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(item => `
+        <tr>
+          <td class="item-name">${item._id.name}</td>
+          <td><span class="badge badge-muted">${item._id.size}</span></td>
+          <td class="mono">${formatMoney(item._id.price)}</td>
+          <td>
+            <span class="count-pill">
+              <span class="count-dot dot-green"></span>
+              <strong style="color: var(--success)">${item.inStock}</strong>
+            </span>
+          </td>
+          <td>
+            <span class="count-pill">
+              <span class="count-dot dot-yellow"></span>
+              ${item.sold}
+            </span>
+          </td>
+          <td>
+            <span class="count-pill">
+              <span class="count-dot dot-red"></span>
+              <span style="color: ${item.missing > 0 ? 'var(--danger)' : 'inherit'}">${item.missing}</span>
+            </span>
+          </td>
+          <td class="mono text-muted">${item.total}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadInventory() {
+      const result = await apiFetch('/items/grouped');
+      if (result?.ok) {
+        allItems = result.data;
+        renderItems(allItems);
+      }
+    }
+
+    loadInventory();
+  </script>
+</body>
+</html>

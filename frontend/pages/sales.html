@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockOS — Sales</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .sales-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .avail-display {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      display: none;
+    }
+    .avail-display.show { display: block; }
+    .avail-count { font-size: 28px; font-weight: 800; color: var(--success); }
+    .avail-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .avail-count.low { color: var(--warning); }
+    .avail-count.none { color: var(--danger); }
+    .sale-confirm {
+      background: rgba(71,255,160,0.05);
+      border: 1px solid rgba(71,255,160,0.2);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: none;
+      font-size: 13px;
+    }
+    .sale-confirm.show { display: block; }
+    .confirm-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      font-family: var(--mono);
+    }
+    .confirm-total {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--success);
+      border-top: 1px solid rgba(71,255,160,0.2);
+      margin-top: 8px;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="sales.html">Sales</a>
+      <a href="stock.html">Stock Check</a>
+      <a href="logs.html">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title">Record <span>Sale</span></div>
+      <div class="page-sub">Search inventory · Set quantity · Confirm sale</div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="sales-layout">
+      <!-- SALE FORM -->
+      <div>
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-title">New Sale</div>
+          <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label>Item Name</label>
+              <input type="text" id="sale-name" placeholder="e.g. Nike Air Max" oninput="onSearch()">
+            </div>
+            <div class="form-group">
+              <label>Size</label>
+              <input type="text" id="sale-size" placeholder="e.g. UK 10" oninput="onSearch()">
+            </div>
+
+            <div class="avail-display" id="avail-display">
+              <div class="avail-label">Available</div>
+              <div class="avail-count" id="avail-count">0</div>
+              <div style="font-size:11px; color: var(--text-muted); margin-top:4px;" id="avail-price"></div>
+            </div>
+
+            <div class="form-group">
+              <label>Quantity to Sell</label>
+              <input type="number" id="sale-qty" value="1" min="1" oninput="updateConfirm()">
+            </div>
+
+            <div class="sale-confirm" id="sale-confirm">
+              <div class="confirm-line">
+                <span>Item</span><span id="conf-name">—</span>
+              </div>
+              <div class="confirm-line">
+                <span>Size</span><span id="conf-size">—</span>
+              </div>
+              <div class="confirm-line">
+                <span>Qty × Price</span><span id="conf-breakdown">—</span>
+              </div>
+              <div class="confirm-line confirm-total">
+                <span>Total</span><span id="conf-total">—</span>
+              </div>
+            </div>
+
+            <button class="btn btn-success btn-full" id="sale-btn" onclick="recordSale()" disabled>
+              ✓ Confirm Sale
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SALES HISTORY -->
+      <div class="card">
+        <div class="card-title">Sales History</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Size</th>
+                <th>Price</th>
+                <th>Sold At</th>
+                <th>SKU</th>
+              </tr>
+            </thead>
+            <tbody id="sales-body">
+              <tr><td colspan="5"><div class="loading"><div class="spinner"></div> Loading...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let currentPrice = 0;
+    let currentAvailable = 0;
+    let searchTimeout;
+
+    function onSearch() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(checkAvailability, 400);
+    }
+
+    async function checkAvailability() {
+      const name = document.getElementById('sale-name').value.trim();
+      const size = document.getElementById('sale-size').value.trim();
+      const display = document.getElementById('avail-display');
+      const btn = document.getElementById('sale-btn');
+
+      if (!name || !size) {
+        display.classList.remove('show');
+        btn.disabled = true;
+        return;
+      }
+
+      const result = await apiFetch(`/items?status=in_stock&name=${encodeURIComponent(name)}&size=${encodeURIComponent(size)}`);
+
+      if (result?.ok) {
+        const count = result.data.length;
+        currentAvailable = count;
+        currentPrice = count > 0 ? result.data[0].price : 0;
+
+        const countEl = document.getElementById('avail-count');
+        countEl.textContent = count;
+        countEl.className = `avail-count ${count === 0 ? 'none' : count < 3 ? 'low' : ''}`;
+
+        document.getElementById('avail-price').textContent = count > 0 ? `@ ${formatMoney(currentPrice)} each` : '';
+        display.classList.add('show');
+
+        btn.disabled = count === 0;
+        updateConfirm();
+      }
+    }
+
+    function updateConfirm() {
+      const qty = parseInt(document.getElementById('sale-qty').value) || 1;
+      const name = document.getElementById('sale-name').value.trim();
+      const size = document.getElementById('sale-size').value.trim();
+      const confirmEl = document.getElementById('sale-confirm');
+
+      if (!name || !size || currentAvailable === 0) {
+        confirmEl.classList.remove('show');
+        return;
+      }
+
+      confirmEl.classList.add('show');
+      document.getElementById('conf-name').textContent = name;
+      document.getElementById('conf-size').textContent = size;
+      document.getElementById('conf-breakdown').textContent = `${qty} × ${formatMoney(currentPrice)}`;
+      document.getElementById('conf-total').textContent = formatMoney(qty * currentPrice);
+    }
+
+    async function recordSale() {
+      const name = document.getElementById('sale-name').value.trim();
+      const size = document.getElementById('sale-size').value.trim();
+      const quantity = parseInt(document.getElementById('sale-qty').value);
+
+      if (!name || !size || !quantity) return;
+
+      const result = await apiFetch('/sales', {
+        method: 'POST',
+        body: JSON.stringify({ name, size, quantity })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', result.data.msg, 'success');
+        document.getElementById('sale-name').value = '';
+        document.getElementById('sale-size').value = '';
+        document.getElementById('sale-qty').value = '1';
+        document.getElementById('avail-display').classList.remove('show');
+        document.getElementById('sale-confirm').classList.remove('show');
+        document.getElementById('sale-btn').disabled = true;
+        currentAvailable = 0;
+        loadSalesHistory();
+      } else {
+        showAlert('alert', result?.data?.msg || 'Sale failed', 'danger');
+      }
+    }
+
+    async function loadSalesHistory() {
+      const result = await apiFetch('/sales/history');
+      const tbody = document.getElementById('sales-body');
+      if (result?.ok && result.data.sales.length > 0) {
+        tbody.innerHTML = result.data.sales.slice(0, 50).map(item => `
+          <tr>
+            <td><strong>${item.name}</strong></td>
+            <td><span class="badge badge-muted">${item.size}</span></td>
+            <td class="mono">${formatMoney(item.price)}</td>
+            <td class="mono" style="font-size:11px; color: var(--text-muted)">${formatDate(item.soldAt)}</td>
+            <td class="mono" style="font-size:10px; color: var(--text-dim)">${item.sku}</td>
+          </tr>
+        `).join('');
+      } else {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">💰</div><p>No sales recorded yet</p></div></td></tr>`;
+      }
+    }
+
+    loadSalesHistory();
+  </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockOS — Stock Check</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .check-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .result-panel {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: none;
+      margin-top: 16px;
+    }
+    .result-panel.show { display: block; }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    .result-row:last-child { border-bottom: none; }
+    .result-label { color: var(--text-muted); }
+    .result-value { font-weight: 600; }
+    .result-value.ok { color: var(--success); }
+    .result-value.bad { color: var(--danger); font-size: 18px; }
+    .result-value.warn { color: var(--warning); }
+    .history-item {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="sales.html">Sales</a>
+      <a href="stock.html">Stock Check</a>
+      <a href="logs.html">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title">Stock <span>Check</span></div>
+      <div class="page-sub">Count physical items · Detect discrepancies · Flag missing stock</div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="check-layout">
+      <!-- CHECK FORM -->
+      <div>
+        <div class="card">
+          <div class="card-title">Physical Count Verification</div>
+          <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label>Item Name</label>
+              <input type="text" id="check-name" placeholder="e.g. Nike Air Max">
+            </div>
+            <div class="form-group">
+              <label>Size</label>
+              <input type="text" id="check-size" placeholder="e.g. UK 10">
+            </div>
+            <div class="form-group">
+              <label>Physical Count (what you actually see)</label>
+              <input type="number" id="check-counted" placeholder="0" min="0">
+            </div>
+            <button class="btn btn-primary btn-full" onclick="doStockCheck()">
+              Run Stock Check
+            </button>
+          </div>
+
+          <div class="result-panel" id="result-panel">
+            <div class="card-title" style="margin-bottom: 12px;">Check Result</div>
+            <div class="result-row">
+              <span class="result-label">Item</span>
+              <span class="result-value" id="res-name">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Size</span>
+              <span class="result-value" id="res-size">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Expected (system)</span>
+              <span class="result-value" id="res-expected">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Counted (physical)</span>
+              <span class="result-value" id="res-counted">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Missing</span>
+              <span class="result-value bad" id="res-missing">—</span>
+            </div>
+            <div class="result-row" id="surplus-row" style="display:none">
+              <span class="result-label">Surplus</span>
+              <span class="result-value warn" id="res-surplus">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MISSING ITEMS -->
+      <div class="card">
+        <div class="card-title">Missing Stock Summary</div>
+        <div id="missing-content">
+          <div class="loading"><div class="spinner"></div> Loading...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    async function doStockCheck() {
+      const name = document.getElementById('check-name').value.trim();
+      const size = document.getElementById('check-size').value.trim();
+      const counted = document.getElementById('check-counted').value;
+
+      if (!name || !size || counted === '') {
+        showAlert('alert', 'All fields required', 'danger');
+        return;
+      }
+
+      const result = await apiFetch('/stock/check', {
+        method: 'POST',
+        body: JSON.stringify({ name, size, counted: parseInt(counted) })
+      });
+
+      if (result?.ok) {
+        const d = result.data;
+        document.getElementById('res-name').textContent = d.name;
+        document.getElementById('res-size').textContent = d.size;
+        document.getElementById('res-expected').textContent = d.expected;
+        document.getElementById('res-counted').textContent = d.counted;
+
+        const missingEl = document.getElementById('res-missing');
+        missingEl.textContent = d.missing;
+        missingEl.className = `result-value ${d.missing > 0 ? 'bad' : 'ok'}`;
+
+        const surplusRow = document.getElementById('surplus-row');
+        if (d.surplus > 0) {
+          surplusRow.style.display = 'flex';
+          document.getElementById('res-surplus').textContent = `+${d.surplus}`;
+        } else {
+          surplusRow.style.display = 'none';
+        }
+
+        document.getElementById('result-panel').classList.add('show');
+
+        const alertMsg = d.missing > 0
+          ? `⚠ ${d.missing} item(s) marked as missing`
+          : '✓ Stock count matches — all good!';
+        showAlert('alert', alertMsg, d.missing > 0 ? 'danger' : 'success');
+
+        loadMissingItems();
+      } else {
+        showAlert('alert', result?.data?.msg || 'Check failed', 'danger');
+      }
+    }
+
+    async function loadMissingItems() {
+      const result = await apiFetch('/items?status=missing');
+      const container = document.getElementById('missing-content');
+
+      if (result?.ok) {
+        if (result.data.length === 0) {
+          container.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><p>No missing items — all accounted for</p></div>`;
+          return;
+        }
+
+        // Group by name+size
+        const grouped = {};
+        for (const item of result.data) {
+          const key = `${item.name}||${item.size}`;
+          if (!grouped[key]) grouped[key] = { name: item.name, size: item.size, count: 0, price: item.price };
+          grouped[key].count++;
+        }
+
+        container.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Size</th>
+                <th>Missing Count</th>
+                <th>Est. Loss</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.values(grouped).map(g => `
+                <tr>
+                  <td><strong>${g.name}</strong></td>
+                  <td><span class="badge badge-danger">${g.size}</span></td>
+                  <td><span class="badge badge-danger">${g.count} missing</span></td>
+                  <td class="mono text-danger">${formatMoney(g.count * g.price)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    loadMissingItems();
+  </script>
+</body>
+</html>
