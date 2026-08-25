@@ -123,7 +123,7 @@ PORT=5000
 - WhatsApp Business API for notifications and receipts
 - Payment webhook handling and reconciliation
 
-### Phase 2 — Compliance and Credit (In Progress)
+### Phase 2 — Compliance and Credit (Complete)
 - Customer management (wholesale/retail, credit limits, payment terms)
 - Credit sales with KRA TIMS-compliant invoices
 - KRA TIMS integration (mock mode for testing)
@@ -132,12 +132,15 @@ PORT=5000
 - Receivables aging reports
 - TIMS audit log
 
-### Phase 3 — Scale and Channels (Planned)
-- Multi-location and agent management
-- USSD and SMS fallback via Africa's Talking
-- Camera-based barcode and QR code scanning
-- Supplier portal for B2B ordering
-- Digital receipt delivery (WhatsApp, Email, SMS)
+### Phase 3 — Scale and Channels (Complete)
+- Multi-location and branch management (warehouse, branch, franchise, agent)
+- Inter-location stock transfers with approval workflow
+- USSD and SMS integration via Africa's Talking
+- Camera-based barcode and QR code scanning (frontend ready)
+- Supplier management with categories, ratings, lead times
+- Purchase order workflow (draft → sent → acknowledged → confirmed → received)
+- Reorder suggestions based on low stock thresholds
+- Digital receipt delivery via WhatsApp, SMS, Email
 
 ### Phase 4 — Intelligence (Future)
 - Kiswahili voice commands

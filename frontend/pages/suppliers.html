@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Suppliers</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .supplier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-active { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-inactive { background: rgba(255, 59, 59, 0.15); color: var(--danger); }
+    .rating {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--accent);
+    }
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="locations.html" data-i18n="locations">Locations</a>
+      <a href="transfers.html" data-i18n="stockTransfers">Transfers</a>
+      <a href="suppliers.html" data-i18n="suppliers" class="active">Suppliers</a>
+      <a href="purchase-orders.html" data-i18n="purchaseOrders">Purchase Orders</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="suppliers">Suppliers</div>
+          <div class="page-sub" data-i18n="suppliersSub">Manage suppliers and purchase orders</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()" data-i18n="addSupplier">+ Add Supplier</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <input type="text" id="filter-search" placeholder="Search name, code, contact..." oninput="filterSuppliers()" data-i18n-placeholder="search">
+        <select id="filter-status" onchange="filterSuppliers()">
+          <option value="" data-i18n="all">All Status</option>
+          <option value="true" data-i18n="statusActive">Active</option>
+          <option value="false" data-i18n="statusInactive">Inactive</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadSuppliers()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="supplierName">Name</th>
+              <th data-i18n="supplierCode">Code</th>
+              <th data-i18n="contactPerson">Contact</th>
+              <th data-i18n="supplierPhone">Phone</th>
+              <th data-i18n="supplierEmail">Email</th>
+              <th data-i18n="supplierCategories">Categories</th>
+              <th data-i18n="supplierRating">Rating</th>
+              <th data-i18n="supplierStatus">Status</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="suppliers-body">
+            <tr><td colspan="9"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="pagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;"></div>
+    </div>
+  </div>
+
+  <!-- ADD/EDIT SUPPLIER MODAL -->
+  <div class="modal-overlay" id="supplier-modal">
+    <div class="modal">
+      <div class="modal-title" id="modal-title" data-i18n="addSupplier">Add Supplier</div>
+      <div id="modal-alert" class="alert"></div>
+      <form id="supplier-form" onsubmit="return saveSupplier(event)">
+        <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="supplierName">Name *</label>
+              <input type="text" id="sup-name" required data-i18n-placeholder="supplierName">
+            </div>
+            <div class="form-group">
+              <label data-i18n="supplierCode">Code *</label>
+              <input type="text" id="sup-code" required maxlength="10" style="text-transform: uppercase;" data-i18n-placeholder="supplierCode">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="contactPerson">Contact Person</label>
+              <input type="text" id="sup-contact" data-i18n-placeholder="contactPerson">
+            </div>
+            <div class="form-group">
+              <label data-i18n="supplierKraPin">KRA PIN</label>
+              <input type="text" id="sup-kra" placeholder="A001234567X" style="text-transform: uppercase;" data-i18n-placeholder="supplierKraPin">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="supplierPhone">Phone</label>
+              <input type="tel" id="sup-phone" placeholder="+2547XXXXXXXX" data-i18n-placeholder="supplierPhone">
+            </div>
+            <div class="form-group">
+              <label data-i18n="supplierEmail">Email</label>
+              <input type="email" id="sup-email" placeholder="supplier@example.com" data-i18n-placeholder="supplierEmail">
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="supplierAddress">Address</label>
+            <textarea id="sup-address" rows="2" data-i18n-placeholder="address"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="supplierPaymentTerms">Payment Terms (days)</label>
+              <input type="number" id="sup-terms" value="30" min="1" max="365" data-i18n-placeholder="supplierPaymentTerms">
+            </div>
+            <div class="form-group">
+              <label data-i18n="supplierCurrency">Currency</label>
+              <select id="sup-currency">
+                <option value="KES">KES</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="supplierRating">Rating</label>
+              <select id="sup-rating">
+                <option value="0">0 Stars</option>
+                <option value="1">1 Star</option>
+                <option value="2">2 Stars</option>
+                <option value="3">3 Stars</option>
+                <option value="4">4 Stars</option>
+                <option value="5">5 Stars</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="customerStatus">Status</label>
+              <select id="sup-status">
+                <option value="true" data-i18n="statusActive">Active</option>
+                <option value="false" data-i18n="statusInactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="leadTimeDays">Lead Time (days)</label>
+              <input type="number" id="sup-lead-time" value="7" min="1" data-i18n-placeholder="leadTimeDays">
+            </div>
+            <div class="form-group">
+              <label data-i18n="minOrderValue">Min Order Value</label>
+              <input type="number" id="sup-min-order" value="0" min="0" step="0.01" data-i18n-placeholder="minOrderValue">
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="supplierCategories">Categories (comma separated)</label>
+            <input type="text" id="sup-categories" placeholder="Electronics, Clothing, Footwear" data-i18n-placeholder="supplierCategories">
+          </div>
+          <div class="form-group">
+            <label data-i18n="notes">Notes</label>
+            <textarea id="sup-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+          </div>
+          <div style="display: flex; gap: 12px; margin-top: 8px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;" data-i18n="save">Save</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allSuppliers = [];
+    let currentPage = 1;
+    const pageSize = 20;
+    let editingId = null;
+
+    async function loadSuppliers() {
+      const result = await apiFetch('/suppliers?limit=200');
+      if (result?.ok) {
+        allSuppliers = result.data;
+        filterSuppliers();
+      } else {
+        showAlert('alert', t('error'), 'danger');
+      }
+    }
+
+    function filterSuppliers() {
+      const search = document.getElementById('filter-search').value.toLowerCase();
+      const status = document.getElementById('filter-status').value;
+
+      let filtered = allSuppliers.filter(s => {
+        const matchesSearch = s.name.toLowerCase().includes(search) ||
+                             s.code.toLowerCase().includes(search) ||
+                             (s.contactPerson || '').toLowerCase().includes(search) ||
+                             (s.phone || '').includes(search) ||
+                             (s.email || '').toLowerCase().includes(search);
+        const matchesStatus = status === '' || s.isActive === (status === 'true');
+        return matchesSearch && matchesStatus;
+      });
+
+      currentPage = 1;
+      renderSuppliers(filtered);
+      renderPagination(filtered.length);
+    }
+
+    function getStatusBadgeClass(isActive) {
+      return isActive ? 'badge-active' : 'badge-inactive';
+    }
+
+    function renderRating(rating) {
+      const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+      return `<span class="rating">${stars}</span>`;
+    }
+
+    function renderSuppliers(suppliers) {
+      const tbody = document.getElementById('suppliers-body');
+      const start = (currentPage - 1) * pageSize;
+      const pageSuppliers = suppliers.slice(start, start + pageSize);
+
+      if (!pageSuppliers.length) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">🏭</div><p data-i18n="noSuppliers">No suppliers found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageSuppliers.map(s => `
+        <tr>
+          <td><strong>${s.name}</strong></td>
+          <td class="mono" style="font-size:12px;">${s.code}</td>
+          <td>${s.contactPerson || '—'}</td>
+          <td class="mono" style="font-size:12px;">${s.phone || '—'}</td>
+          <td>${s.email || '—'}</td>
+          <td style="font-size:11px; color:var(--text-muted);">${s.categories?.join(', ') || '—'}</td>
+          <td>${renderRating(s.rating || 0)}</td>
+          <td><span class="supplier-badge ${getStatusBadgeClass(s.isActive)}" data-i18n="${s.isActive ? 'statusActive' : 'statusInactive'}">${t(s.isActive ? 'statusActive' : 'statusInactive')}</span></td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewSupplier('${s._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              <button class="btn btn-sm btn-secondary" onclick="openModal('${s._id}')" data-i18n="edit" title="${t('edit')}">✎</button>
+              <button class="btn btn-sm btn-primary" onclick="window.location.href='purchase-orders.html?supplier=${s._id}'" data-i18n="purchaseOrders">📋</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterSuppliers();
+    }
+
+    function openModal(id = null) {
+      editingId = id;
+      const modal = document.getElementById('supplier-modal');
+      const form = document.getElementById('supplier-form');
+      const title = document.getElementById('modal-title');
+      
+      form.reset();
+      document.getElementById('modal-alert').className = 'alert';
+      document.getElementById('sup-terms').value = '30';
+      document.getElementById('sup-rating').value = '0';
+      document.getElementById('sup-lead-time').value = '7';
+      document.getElementById('sup-min-order').value = '0';
+      document.getElementById('sup-status').value = 'true';
+      document.getElementById('sup-currency').value = 'KES';
+      
+      if (id) {
+        title.textContent = t('edit');
+        title.dataset.i18n = 'edit';
+        loadSupplierForEdit(id);
+      } else {
+        title.textContent = t('addSupplier');
+        title.dataset.i18n = 'addSupplier';
+      }
+      modal.classList.add('show');
+    }
+
+    async function loadSupplierForEdit(id) {
+      const result = await apiFetch(`/suppliers/${id}`);
+      if (result?.ok) {
+        const s = result.data;
+        document.getElementById('sup-name').value = s.name;
+        document.getElementById('sup-code').value = s.code;
+        document.getElementById('sup-contact').value = s.contactPerson || '';
+        document.getElementById('sup-kra').value = s.kraPin || '';
+        document.getElementById('sup-phone').value = s.phone || '';
+        document.getElementById('sup-email').value = s.email || '';
+        document.getElementById('sup-address').value = s.address || '';
+        document.getElementById('sup-terms').value = s.paymentTerms || 30;
+        document.getElementById('sup-currency').value = s.currency || 'KES';
+        document.getElementById('sup-rating').value = s.rating || 0;
+        document.getElementById('sup-status').value = s.isActive.toString();
+        document.getElementById('sup-lead-time').value = s.leadTimeDays || 7;
+        document.getElementById('sup-min-order').value = s.minimumOrderValue || 0;
+        document.getElementById('sup-categories').value = s.categories?.join(', ') || '';
+        document.getElementById('sup-notes').value = s.notes || '';
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('supplier-modal').classList.remove('show');
+      editingId = null;
+    }
+
+    async function saveSupplier(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('modal-alert');
+      alertEl.className = 'alert';
+
+      const categories = document.getElementById('sup-categories').value
+        .split(',')
+        .map(c => c.trim())
+        .filter(c => c);
+
+      const data = {
+        name: document.getElementById('sup-name').value.trim(),
+        code: document.getElementById('sup-code').value.trim().toUpperCase(),
+        contactPerson: document.getElementById('sup-contact').value.trim() || undefined,
+        phone: document.getElementById('sup-phone').value.trim() || undefined,
+        email: document.getElementById('sup-email').value.trim() || undefined,
+        address: document.getElementById('sup-address').value.trim() || undefined,
+        kraPin: document.getElementById('sup-kra').value.trim().toUpperCase() || undefined,
+        paymentTerms: parseInt(document.getElementById('sup-terms').value) || 30,
+        currency: document.getElementById('sup-currency').value,
+        rating: parseInt(document.getElementById('sup-rating').value) || 0,
+        isActive: document.getElementById('sup-status').value === 'true',
+        leadTimeDays: parseInt(document.getElementById('sup-lead-time').value) || 7,
+        minimumOrderValue: parseFloat(document.getElementById('sup-min-order').value) || 0,
+        categories,
+        notes: document.getElementById('sup-notes').value.trim() || undefined
+      };
+
+      if (!data.name || !data.code) {
+        showAlert('modal-alert', t('error') + ': ' + t('supplierName') + ', ' + t('supplierCode') + ' required', 'danger');
+        return false;
+      }
+
+      let result;
+      if (editingId) {
+        result = await apiFetch(`/suppliers/${editingId}`, {
+          method: 'PUT',
+          body: JSON.stringify(data)
+        });
+      } else {
+        result = await apiFetch('/suppliers', {
+          method: 'POST',
+          body: JSON.stringify(data)
+        });
+      }
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + (editingId ? t('edit') : t('addSupplier')), 'success');
+        closeModal();
+        loadSuppliers();
+      } else {
+        showAlert('modal-alert', result?.data?.msg || t('error'), 'danger');
+      }
+      return false;
+    }
+
+    function viewSupplier(id) {
+      window.location.href = `supplier-detail.html?id=${id}`;
+    }
+
+    loadSuppliers();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+
+    document.getElementById('supplier-modal').addEventListener('click', e => {
+      if (e.target.id === 'supplier-modal') closeModal();
+    });
+  </script>
+</body>
+</html>

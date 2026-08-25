@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Locations</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-warehouse { background: rgba(14, 165, 233, 0.15); color: var(--accent2); }
+    .badge-branch { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-franchise { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .badge-agent { background: rgba(232, 255, 71, 0.15); color: var(--accent); }
+    .badge-active { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-inactive { background: rgba(255, 59, 59, 0.15); color: var(--danger); }
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .form-row, .form-row3 { grid-template-columns: 1fr; } }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .setting-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .setting-item input[type="checkbox"] {
+      width: 16px; height: 16px;
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="locations.html" data-i18n="locations" class="active">Locations</a>
+      <a href="transfers.html" data-i18n="stockTransfers">Transfers</a>
+      <a href="suppliers.html" data-i18n="suppliers">Suppliers</a>
+      <a href="purchase-orders.html" data-i18n="purchaseOrders">Purchase Orders</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="locations">Locations</div>
+          <div class="page-sub" data-i18n="locationSub">Manage locations, warehouses & branches</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()" data-i18n="addLocation">+ Add Location</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <input type="text" id="filter-search" placeholder="Search name, code..." oninput="filterLocations()" data-i18n-placeholder="search">
+        <select id="filter-type" onchange="filterLocations()">
+          <option value="" data-i18n="all">All Types</option>
+          <option value="warehouse" data-i18n="typeWarehouse">Warehouse</option>
+          <option value="branch" data-i18n="typeBranch">Branch</option>
+          <option value="franchise" data-i18n="typeFranchise">Franchise</option>
+          <option value="agent" data-i18n="typeAgent">Agent</option>
+        </select>
+        <select id="filter-status" onchange="filterLocations()">
+          <option value="" data-i18n="all">All Status</option>
+          <option value="true" data-i18n="statusActive">Active</option>
+          <option value="false" data-i18n="statusInactive">Inactive</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadLocations()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="locationName">Name</th>
+              <th data-i18n="locationCode">Code</th>
+              <th data-i18n="locationType">Type</th>
+              <th data-i18n="locationAddress">Address</th>
+              <th data-i18n="locationPhone">Phone</th>
+              <th data-i18n="locationManager">Manager</th>
+              <th data-i18n="parentLocation">Parent</th>
+              <th data-i18n="customerStatus">Status</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="locations-body">
+            <tr><td colspan="9"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="pagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;"></div>
+    </div>
+  </div>
+
+  <!-- ADD/EDIT LOCATION MODAL -->
+  <div class="modal-overlay" id="location-modal">
+    <div class="modal">
+      <div class="modal-title" id="modal-title" data-i18n="addLocation">Add Location</div>
+      <div id="modal-alert" class="alert"></div>
+      <form id="location-form" onsubmit="return saveLocation(event)">
+        <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="locationName">Name *</label>
+              <input type="text" id="loc-name" required data-i18n-placeholder="locationName">
+            </div>
+            <div class="form-group">
+              <label data-i18n="locationCode">Code *</label>
+              <input type="text" id="loc-code" required maxlength="10" style="text-transform: uppercase;" data-i18n-placeholder="locationCode">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="locationType">Type</label>
+              <select id="loc-type">
+                <option value="branch" data-i18n="typeBranch">Branch</option>
+                <option value="warehouse" data-i18n="typeWarehouse">Warehouse</option>
+                <option value="franchise" data-i18n="typeFranchise">Franchise</option>
+                <option value="agent" data-i18n="typeAgent">Agent</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="customerStatus">Status</label>
+              <select id="loc-status">
+                <option value="true" data-i18n="statusActive">Active</option>
+                <option value="false" data-i18n="statusInactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="locationManager">Manager</label>
+              <select id="loc-manager">
+                <option value="">None</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="parentLocation">Parent Location</label>
+              <select id="loc-parent">
+                <option value="">None (Top Level)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="locationAddress">Address</label>
+            <textarea id="loc-address" rows="2" data-i18n-placeholder="address"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="locationPhone">Phone</label>
+              <input type="tel" id="loc-phone" placeholder="+2547XXXXXXXX" data-i18n-placeholder="locationPhone">
+            </div>
+            <div class="form-group">
+              <label data-i18n="locationEmail">Email</label>
+              <input type="email" id="loc-email" placeholder="location@example.com" data-i18n-placeholder="locationEmail">
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="lowStockThreshold">Low Stock Threshold</label>
+            <input type="number" id="loc-threshold" value="10" min="1" data-i18n-placeholder="lowStockThreshold">
+          </div>
+          <div class="form-group">
+            <label data-i18n="notes">Notes</label>
+            <textarea id="loc-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+          </div>
+          <div class="settings-grid" id="settings-grid">
+            <div class="setting-item">
+              <label>
+                <input type="checkbox" id="setting-transfer" checked>
+                <span data-i18n="allowTransfer">Allow Inter-Location Transfer</span>
+              </label>
+            </div>
+            <div class="setting-item">
+              <label>
+                <input type="checkbox" id="setting-auto-approve">
+                <span data-i18n="autoApprove">Auto-Approve Transfers</span>
+              </label>
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px; margin-top: 8px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;" data-i18n="save">Save</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allLocations = [];
+    let currentPage = 1;
+    const pageSize = 20;
+    let editingId = null;
+
+    async function loadLocations() {
+      const result = await apiFetch('/locations?limit=200');
+      if (result?.ok) {
+        allLocations = result.data;
+        filterLocations();
+        loadManagers();
+      } else {
+        showAlert('alert', t('error'), 'danger');
+      }
+    }
+
+    async function loadManagers() {
+      // We'd need a users endpoint; for now skip
+    }
+
+    function filterLocations() {
+      const search = document.getElementById('filter-search').value.toLowerCase();
+      const type = document.getElementById('filter-type').value;
+      const status = document.getElementById('filter-status').value;
+
+      let filtered = allLocations.filter(l => {
+        const matchesSearch = l.name.toLowerCase().includes(search) ||
+                             l.code.toLowerCase().includes(search) ||
+                             (l.address || '').toLowerCase().includes(search);
+        const matchesType = !type || l.type === type;
+        const matchesStatus = status === '' || l.isActive === (status === 'true');
+        return matchesSearch && matchesType && matchesStatus;
+      });
+
+      currentPage = 1;
+      renderLocations(filtered);
+      renderPagination(filtered.length);
+    }
+
+    function getTypeBadgeClass(type) {
+      return `badge-${type}`;
+    }
+
+    function getStatusBadgeClass(isActive) {
+      return isActive ? 'badge-active' : 'badge-inactive';
+    }
+
+    function renderLocations(locations) {
+      const tbody = document.getElementById('locations-body');
+      const start = (currentPage - 1) * pageSize;
+      const pageLocations = locations.slice(start, start + pageSize);
+
+      if (!pageLocations.length) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">📍</div><p data-i18n="noLocations">No locations found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageLocations.map(l => `
+        <tr>
+          <td><strong>${l.name}</strong></td>
+          <td class="mono" style="font-size:12px;">${l.code}</td>
+          <td><span class="location-badge ${getTypeBadgeClass(l.type)}" data-i18n="${l.type === 'warehouse' ? 'typeWarehouse' : l.type === 'branch' ? 'typeBranch' : l.type === 'franchise' ? 'typeFranchise' : 'typeAgent'}">${t(l.type === 'warehouse' ? 'typeWarehouse' : l.type === 'branch' ? 'typeBranch' : l.type === 'franchise' ? 'typeFranchise' : 'typeAgent')}</span></td>
+          <td style="color:var(--text-muted); font-size:12px;">${l.address || '—'}</td>
+          <td class="mono" style="font-size:12px;">${l.phone || '—'}</td>
+          <td>${l.manager?.username || '—'}</td>
+          <td>${l.parentLocation?.name || '—'}</td>
+          <td><span class="location-badge ${getStatusBadgeClass(l.isActive)}" data-i18n="${l.isActive ? 'statusActive' : 'statusInactive'}">${t(l.isActive ? 'statusActive' : 'statusInactive')}</span></td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewLocation('${l._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              <button class="btn btn-sm btn-secondary" onclick="openModal('${l._id}')" data-i18n="edit" title="${t('edit')}">✎</button>
+              <button class="btn btn-sm btn-secondary" onclick="viewStock('${l._id}')" data-i18n="stock">📦</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterLocations();
+    }
+
+    function openModal(id = null) {
+      editingId = id;
+      const modal = document.getElementById('location-modal');
+      const form = document.getElementById('location-form');
+      const title = document.getElementById('modal-title');
+      
+      form.reset();
+      document.getElementById('modal-alert').className = 'alert';
+      document.getElementById('loc-threshold').value = '10';
+      document.getElementById('setting-transfer').checked = true;
+      document.getElementById('setting-auto-approve').checked = false;
+      
+      if (id) {
+        title.textContent = t('edit');
+        title.dataset.i18n = 'edit';
+        loadLocationForEdit(id);
+      } else {
+        title.textContent = t('addLocation');
+        title.dataset.i18n = 'addLocation';
+        loadParentLocations();
+      }
+      modal.classList.add('show');
+    }
+
+    async function loadParentLocations() {
+      const select = document.getElementById('loc-parent');
+      select.innerHTML = '<option value="">None (Top Level)</option>' +
+        allLocations.filter(l => l.isActive && l._id !== editingId)
+          .map(l => `<option value="${l._id}">${l.name} (${l.code})</option>`).join('');
+    }
+
+    async function loadLocationForEdit(id) {
+      const result = await apiFetch(`/locations/${id}`);
+      if (result?.ok) {
+        const l = result.data;
+        document.getElementById('loc-name').value = l.name;
+        document.getElementById('loc-code').value = l.code;
+        document.getElementById('loc-type').value = l.type;
+        document.getElementById('loc-status').value = l.isActive.toString();
+        document.getElementById('loc-address').value = l.address || '';
+        document.getElementById('loc-phone').value = l.phone || '';
+        document.getElementById('loc-email').value = l.email || '';
+        document.getElementById('loc-threshold').value = l.settings?.lowStockThreshold || 10;
+        document.getElementById('setting-transfer').checked = l.settings?.allowInterLocationTransfer !== false;
+        document.getElementById('setting-auto-approve').checked = l.settings?.autoApproveTransfers === true;
+        document.getElementById('loc-notes').value = l.notes || '';
+
+        await loadParentLocations();
+        if (l.parentLocation) {
+          document.getElementById('loc-parent').value = l.parentLocation._id || l.parentLocation;
+        }
+        if (l.manager) {
+          document.getElementById('loc-manager').value = l.manager._id || l.manager;
+        }
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('location-modal').classList.remove('show');
+      editingId = null;
+    }
+
+    async function saveLocation(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('modal-alert');
+      alertEl.className = 'alert';
+
+      const data = {
+        name: document.getElementById('loc-name').value.trim(),
+        code: document.getElementById('loc-code').value.trim().toUpperCase(),
+        type: document.getElementById('loc-type').value,
+        isActive: document.getElementById('loc-status').value === 'true',
+        address: document.getElementById('loc-address').value.trim() || undefined,
+        phone: document.getElementById('loc-phone').value.trim() || undefined,
+        email: document.getElementById('loc-email').value.trim() || undefined,
+        manager: document.getElementById('loc-manager').value || undefined,
+        parentLocation: document.getElementById('loc-parent').value || undefined,
+        settings: {
+          lowStockThreshold: parseInt(document.getElementById('loc-threshold').value) || 10,
+          allowInterLocationTransfer: document.getElementById('setting-transfer').checked,
+          autoApproveTransfers: document.getElementById('setting-auto-approve').checked
+        },
+        notes: document.getElementById('loc-notes').value.trim() || undefined
+      };
+
+      if (!data.name || !data.code) {
+        showAlert('modal-alert', t('error') + ': ' + t('locationName') + ', ' + t('locationCode') + ' required', 'danger');
+        return false;
+      }
+
+      let result;
+      if (editingId) {
+        result = await apiFetch(`/locations/${editingId}`, {
+          method: 'PUT',
+          body: JSON.stringify(data)
+        });
+      } else {
+        result = await apiFetch('/locations', {
+          method: 'POST',
+          body: JSON.stringify(data)
+        });
+      }
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + (editingId ? t('edit') : t('addLocation')), 'success');
+        closeModal();
+        loadLocations();
+      } else {
+        showAlert('modal-alert', result?.data?.msg || t('error'), 'danger');
+      }
+      return false;
+    }
+
+    function viewLocation(id) {
+      window.location.href = `location-detail.html?id=${id}`;
+    }
+
+    function viewStock(id) {
+      window.location.href = `location-stock.html?id=${id}`;
+    }
+
+    loadLocations();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+
+    document.getElementById('location-modal').addEventListener('click', e => {
+      if (e.target.id === 'location-modal') closeModal();
+    });
+  </script>
+</body>
+</html>

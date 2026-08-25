@@ -258,3 +258,135 @@ async function getSalesSummary(params = {}) {
   const query = new URLSearchParams(params).toString();
   return apiFetch(`/reports/sales-summary?${query}`);
 }
+
+// Location API
+async function createLocation(data) {
+  return apiFetch('/locations', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getLocations(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/locations?${query}`);
+}
+
+async function getLocation(id) {
+  return apiFetch(`/locations/${id}`);
+}
+
+async function getLocationStock(id, params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/locations/${id}/stock?${query}`);
+}
+
+async function updateLocation(id, data) {
+  return apiFetch(`/locations/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+
+async function deleteLocation(id) {
+  return apiFetch(`/locations/${id}`, { method: 'DELETE' });
+}
+
+// Stock Transfer API
+async function createTransfer(data) {
+  return apiFetch('/transfers', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getTransfers(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/transfers?${query}`);
+}
+
+async function getTransfer(id) {
+  return apiFetch(`/transfers/${id}`);
+}
+
+async function approveTransfer(id, dispatchNotes) {
+  return apiFetch(`/transfers/${id}/approve`, { method: 'POST', body: JSON.stringify({ dispatchNotes }) });
+}
+
+async function dispatchTransfer(id, dispatchNotes) {
+  return apiFetch(`/transfers/${id}/dispatch`, { method: 'POST', body: JSON.stringify({ dispatchNotes }) });
+}
+
+async function receiveTransfer(id, receivedItems, receiveNotes) {
+  return apiFetch(`/transfers/${id}/receive`, { method: 'POST', body: JSON.stringify({ receivedItems, receiveNotes }) });
+}
+
+async function cancelTransfer(id, reason) {
+  return apiFetch(`/transfers/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+async function getPendingTransfers(locationId) {
+  const query = locationId ? `?locationId=${locationId}` : '';
+  return apiFetch(`/transfers/pending${query}`);
+}
+
+// Supplier API
+async function createSupplier(data) {
+  return apiFetch('/suppliers', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getSuppliers(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/suppliers?${query}`);
+}
+
+async function getSupplier(id) {
+  return apiFetch(`/suppliers/${id}`);
+}
+
+async function updateSupplier(id, data) {
+  return apiFetch(`/suppliers/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+
+async function deleteSupplier(id) {
+  return apiFetch(`/suppliers/${id}`, { method: 'DELETE' });
+}
+
+// Purchase Order API
+async function createPO(data) {
+  return apiFetch('/purchase-orders', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getPOs(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/purchase-orders?${query}`);
+}
+
+async function getPO(id) {
+  return apiFetch(`/purchase-orders/${id}`);
+}
+
+async function sendPO(id) {
+  return apiFetch(`/purchase-orders/${id}/send`, { method: 'POST' });
+}
+
+async function acknowledgePO(id, data) {
+  return apiFetch(`/purchase-orders/${id}/acknowledge`, { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function confirmPO(id) {
+  return apiFetch(`/purchase-orders/${id}/confirm`, { method: 'POST' });
+}
+
+async function receivePO(id, receivedItems, receiveNotes) {
+  return apiFetch(`/purchase-orders/${id}/receive`, { method: 'POST', body: JSON.stringify({ receivedItems, receiveNotes }) });
+}
+
+async function cancelPO(id, reason) {
+  return apiFetch(`/purchase-orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+async function getReorderSuggestions(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/purchase-orders/reorder-suggestions?${query}`);
+}
+
+// Africa's Talking API
+async function sendSMS(data) {
+  return apiFetch('/africastalking/sms', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getATBalance() {
+  return apiFetch('/africastalking/balance');
+}

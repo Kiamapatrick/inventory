@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Stock Transfers</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .transfer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-draft { background: rgba(14, 165, 233, 0.15); color: var(--accent2); }
+    .badge-requested { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .badge-approved { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-dispatched { background: rgba(232, 255, 71, 0.15); color: var(--accent); }
+    .badge-received { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-cancelled { background: rgba(255, 59, 59, 0.15); color: var(--danger); }
+    .badge-partial { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 700px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 60px;
+      gap: 8px;
+      align-items: end;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .item-row.header {
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--border);
+    }
+    .item-row input, .item-row select {
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .modal-large {
+      max-width: 900px;
+    }
+    .transfer-detail {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 13px;
+    }
+    .detail-label { color: var(--text-muted); }
+    .detail-value { font-weight: 600; font-family: var(--mono); }
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="locations.html" data-i18n="locations">Locations</a>
+      <a href="transfers.html" data-i18n="stockTransfers" class="active">Transfers</a>
+      <a href="suppliers.html" data-i18n="suppliers">Suppliers</a>
+      <a href="purchase-orders.html" data-i18n="purchaseOrders">Purchase Orders</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="stockTransfers">Stock Transfers</div>
+          <div class="page-sub" data-i18n="transfersSub">Manage inter-location stock transfers</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()" data-i18n="createTransfer">+ Create Transfer</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <select id="filter-from" onchange="filterTransfers()">
+          <option value="" data-i18n="all">All From Locations</option>
+        </select>
+        <select id="filter-to" onchange="filterTransfers()">
+          <option value="" data-i18n="all">All To Locations</option>
+        </select>
+        <select id="filter-status" onchange="filterTransfers()">
+          <option value="" data-i18n="all">All Status</option>
+          <option value="draft" data-i18n="statusDraft">Draft</option>
+          <option value="requested" data-i18n="statusRequested">Requested</option>
+          <option value="approved" data-i18n="statusApproved">Approved</option>
+          <option value="dispatched" data-i18n="statusDispatched">Dispatched</option>
+          <option value="received" data-i18n="statusReceived">Received</option>
+          <option value="partial" data-i18n="statusPartial">Partial</option>
+          <option value="cancelled" data-i18n="statusCancelled">Cancelled</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadTransfers()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="transferNumber">Transfer #</th>
+              <th data-i18n="fromLocation">From</th>
+              <th data-i18n="toLocation">To</th>
+              <th data-i18n="transferItems">Items</th>
+              <th data-i18n="transferStatus">Status</th>
+              <th data-i18n="date">Requested</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="transfers-body">
+            <tr><td colspan="7"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="pagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;"></div>
+    </div>
+  </div>
+
+  <!-- CREATE TRANSFER MODAL -->
+  <div class="modal-overlay" id="transfer-modal">
+    <div class="modal modal-large">
+      <div class="modal-title" id="modal-title" data-i18n="createTransfer">Create Transfer</div>
+      <div id="modal-alert" class="alert"></div>
+      <form id="transfer-form" onsubmit="return saveTransfer(event)">
+        <div class="form-stack" style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="fromLocation">From Location *</label>
+              <select id="tr-from" required onchange="loadSourceItems()">
+                <option value="" data-i18n="selectLocation">Select source location</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="toLocation">To Location *</label>
+              <select id="tr-to" required>
+                <option value="" data-i18n="selectLocation">Select destination location</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="notes">Notes</label>
+            <textarea id="tr-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+          </div>
+          <div class="card">
+            <div class="card-title" data-i18n="transferItems">Items to Transfer</div>
+            <div class="item-row header">
+              <div data-i18n="item">Item</div>
+              <div data-i18n="size">Size</div>
+              <div data-i18n="quantity">Quantity</div>
+              <div data-i18n="available">Available</div>
+              <div></div>
+            </div>
+            <div id="transfer-items"></div>
+            <button type="button" class="btn btn-secondary" onclick="addTransferItem()" style="margin-top: 12px;" data-i18n="addItem">+ Add Item</button>
+          </div>
+          <div style="display: flex; gap: 12px; margin-top: 8px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;" data-i18n="save">Create Transfer</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TRANSFER DETAIL MODAL -->
+  <div class="modal-overlay" id="detail-modal">
+    <div class="modal modal-large">
+      <div class="modal-title" id="detail-title" data-i18n="transferNumber">Transfer Details</div>
+      <div id="detail-alert" class="alert"></div>
+      <div id="detail-content"></div>
+      <div style="display: flex; gap: 8px; margin-top: 16px;">
+        <button class="btn btn-secondary" onclick="closeDetailModal()" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allTransfers = [];
+    let allLocations = [];
+    let currentPage = 1;
+    const pageSize = 20;
+    let editingId = null;
+    let itemCounter = 0;
+
+    async function loadTransfers() {
+      const [transfersRes, locationsRes] = await Promise.all([
+        apiFetch('/transfers?limit=200'),
+        apiFetch('/locations?limit=100')
+      ]);
+      if (transfersRes?.ok) allTransfers = transfersRes.data;
+      if (locationsRes?.ok) {
+        allLocations = locationsRes.data;
+        populateLocationFilters();
+        populateLocationSelects();
+      }
+      filterTransfers();
+    }
+
+    function populateLocationFilters() {
+      const fromSelect = document.getElementById('filter-from');
+      const toSelect = document.getElementById('filter-to');
+      const options = allLocations.map(l => `<option value="${l._id}">${l.name} (${l.code})</option>`).join('');
+      fromSelect.innerHTML = '<option value="" data-i18n="all">All From Locations</option>' + options;
+      toSelect.innerHTML = '<option value="" data-i18n="all">All To Locations</option>' + options;
+    }
+
+    function populateLocationSelects() {
+      const fromSelect = document.getElementById('tr-from');
+      const toSelect = document.getElementById('tr-to');
+      const options = allLocations.filter(l => l.isActive).map(l => `<option value="${l._id}">${l.name} (${l.code})</option>`).join('');
+      fromSelect.innerHTML = '<option value="" data-i18n="selectLocation">Select source location</option>' + options;
+      toSelect.innerHTML = '<option value="" data-i18n="selectLocation">Select destination location</option>' + options;
+    }
+
+    function filterTransfers() {
+      const from = document.getElementById('filter-from').value;
+      const to = document.getElementById('filter-to').value;
+      const status = document.getElementById('filter-status').value;
+
+      let filtered = allTransfers.filter(t => {
+        const matchesFrom = !from || t.fromLocation?._id === from;
+        const matchesTo = !to || t.toLocation?._id === to;
+        const matchesStatus = !status || t.status === status;
+        return matchesFrom && matchesTo && matchesStatus;
+      });
+
+      currentPage = 1;
+      renderTransfers(filtered);
+      renderPagination(filtered.length);
+    }
+
+    function getStatusBadgeClass(status) {
+      return `badge-${status}`;
+    }
+
+    function renderTransfers(transfers) {
+      const tbody = document.getElementById('transfers-body');
+      const start = (currentPage - 1) * pageSize;
+      const pageTransfers = transfers.slice(start, start + pageSize);
+
+      if (!pageTransfers.length) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📦</div><p data-i18n="noTransfers">No transfers found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageTransfers.map(t => `
+        <tr>
+          <td class="mono" style="font-size:12px;">${t.transferNumber}</td>
+          <td>${t.fromLocation?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${t.fromLocation?.code})</span></td>
+          <td>${t.toLocation?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${t.toLocation?.code})</span></td>
+          <td>${t.items?.length || 0} item(s)</td>
+          <td><span class="transfer-badge ${getStatusBadgeClass(t.status)}" data-i18n="${t.status === 'draft' ? 'statusDraft' : t.status === 'requested' ? 'statusRequested' : t.status === 'approved' ? 'statusApproved' : t.status === 'dispatched' ? 'statusDispatched' : t.status === 'received' ? 'statusReceived' : t.status === 'cancelled' ? 'statusCancelled' : 'statusPartial'}">${t(t.status === 'draft' ? 'statusDraft' : t.status === 'requested' ? 'statusRequested' : t.status === 'approved' ? 'statusApproved' : t.status === 'dispatched' ? 'statusDispatched' : t.status === 'received' ? 'statusReceived' : t.status === 'cancelled' ? 'statusCancelled' : 'statusPartial')}</span></td>
+          <td class="mono" style="font-size:11px;">${formatDate(t.requestedAt || t.createdAt)}</td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewTransfer('${t._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              ${t.status === 'draft' || t.status === 'requested' ? `<button class="btn btn-sm btn-secondary" onclick="openModal('${t._id}')" data-i18n="edit" title="${t('edit')}">✎</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterTransfers();
+    }
+
+    function openModal(id = null) {
+      editingId = id;
+      const modal = document.getElementById('transfer-modal');
+      const form = document.getElementById('transfer-form');
+      const title = document.getElementById('modal-title');
+      
+      form.reset();
+      document.getElementById('modal-alert').className = 'alert';
+      itemCounter = 0;
+      
+      if (id) {
+        title.textContent = t('edit');
+        title.dataset.i18n = 'edit';
+        loadTransferForEdit(id);
+      } else {
+        title.textContent = t('createTransfer');
+        title.dataset.i18n = 'createTransfer';
+        document.getElementById('transfer-items').innerHTML = '';
+        addTransferItem();
+      }
+      modal.classList.add('show');
+    }
+
+    async function loadSourceItems() {
+      const fromId = document.getElementById('tr-from').value;
+      const toId = document.getElementById('tr-to').value;
+      
+      if (fromId && toId && fromId === toId) {
+        showAlert('modal-alert', t('error') + ': From and To locations cannot be the same', 'danger');
+        document.getElementById('tr-from').value = '';
+        return;
+      }
+    }
+
+    async function loadTransferForEdit(id) {
+      const result = await apiFetch(`/transfers/${id}`);
+      if (result?.ok) {
+        const t = result.data;
+        document.getElementById('tr-from').value = t.fromLocation?._id || t.fromLocation;
+        document.getElementById('tr-to').value = t.toLocation?._id || t.toLocation;
+        document.getElementById('tr-notes').value = t.notes || '';
+        
+        await loadSourceItems();
+        
+        const container = document.getElementById('transfer-items');
+        container.innerHTML = '';
+        itemCounter = 0;
+        t.items.forEach(item => {
+          addTransferItem(item);
+        });
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('transfer-modal').classList.remove('show');
+      editingId = null;
+    }
+
+    function addTransferItem(item = null) {
+      itemCounter++;
+      const container = document.getElementById('transfer-items');
+      const div = document.createElement('div');
+      div.className = 'item-row';
+      div.dataset.index = itemCounter;
+      
+      div.innerHTML = `
+        <input type="text" class="transfer-item-name" placeholder="Item name" ${item ? `value="${item.name}" readonly` : ''} data-i18n-placeholder="itemName">
+        <input type="text" class="transfer-item-size" placeholder="Size" ${item ? `value="${item.size || ''}"` : ''} data-i18n-placeholder="size">
+        <input type="number" class="transfer-item-qty" min="1" value="${item ? item.quantity : 1}" data-i18n-placeholder="quantity">
+        <input type="text" class="transfer-item-avail" readonly placeholder="—" style="background: var(--bg);">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="removeTransferItem(${itemCounter})" data-i18n="delete">🗑</button>
+      `;
+      container.appendChild(div);
+
+      if (!item) {
+        const nameInput = div.querySelector('.transfer-item-name');
+        let debounce;
+        nameInput.addEventListener('input', () => {
+          clearTimeout(debounce);
+          debounce = setTimeout(() => checkItemAvailability(div), 300);
+        });
+      } else {
+        checkItemAvailability(div);
+      }
+    }
+
+    async function checkItemAvailability(row) {
+      const fromId = document.getElementById('tr-from').value;
+      const name = row.querySelector('.transfer-item-name').value.trim();
+      const size = row.querySelector('.transfer-item-size').value.trim();
+      const availEl = row.querySelector('.transfer-item-avail');
+
+      if (!fromId || !name) {
+        availEl.value = '—';
+        return;
+      }
+
+      const result = await apiFetch(`/items?location=${fromId}&status=in_stock&name=${encodeURIComponent(name)}&size=${encodeURIComponent(size)}`);
+      if (result?.ok) {
+        const count = result.data.length;
+        availEl.value = count;
+        availEl.style.color = count > 0 ? 'var(--success)' : 'var(--danger)';
+      } else {
+        availEl.value = '—';
+      }
+    }
+
+    function removeTransferItem(index) {
+      const row = document.querySelector(`[data-index="${index}"]`);
+      if (row) row.remove();
+    }
+
+    async function saveTransfer(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('modal-alert');
+      alertEl.className = 'alert';
+
+      const fromId = document.getElementById('tr-from').value;
+      const toId = document.getElementById('tr-to').value;
+      const notes = document.getElementById('tr-notes').value.trim();
+
+      if (!fromId || !toId) {
+        showAlert('modal-alert', t('error') + ': ' + t('fromLocation') + ', ' + t('toLocation') + ' required', 'danger');
+        return false;
+      }
+
+      if (fromId === toId) {
+        showAlert('modal-alert', t('error') + ': From and To locations cannot be the same', 'danger');
+        return false;
+      }
+
+      const items = [];
+      document.querySelectorAll('#transfer-items .item-row').forEach(row => {
+        const name = row.querySelector('.transfer-item-name').value.trim();
+        const size = row.querySelector('.transfer-item-size').value.trim();
+        const qty = parseInt(row.querySelector('.transfer-item-qty').value) || 0;
+        
+        if (name && qty > 0) {
+          items.push({ name, size, quantity: qty });
+        }
+      });
+
+      if (items.length === 0) {
+        showAlert('modal-alert', t('error') + ': At least one item required', 'danger');
+        return false;
+      }
+
+      let result;
+      if (editingId) {
+        // For editing, we'd need to cancel and recreate or implement update
+        showAlert('modal-alert', 'Editing transfers not yet implemented. Cancel and recreate.', 'danger');
+        return false;
+      } else {
+        result = await apiFetch('/transfers', {
+          method: 'POST',
+          body: JSON.stringify({ fromLocation: fromId, toLocation: toId, items, notes })
+        });
+      }
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('createTransfer'), 'success');
+        closeModal();
+        loadTransfers();
+      } else {
+        showAlert('modal-alert', result?.data?.msg || t('error'), 'danger');
+      }
+      return false;
+    }
+
+    function closeModal() {
+      document.getElementById('transfer-modal').classList.remove('show');
+      editingId = null;
+    }
+
+    async function viewTransfer(id) {
+      const result = await apiFetch(`/transfers/${id}`);
+      if (result?.ok) {
+        showTransferDetail(result.data);
+      }
+    }
+
+    function showTransferDetail(t) {
+      const modal = document.getElementById('detail-modal');
+      const content = document.getElementById('detail-content');
+      document.getElementById('detail-title').textContent = `${t('transferNumber')}: ${t.transferNumber}`;
+      document.getElementById('detail-alert').className = 'alert';
+
+      const itemsHtml = t.items.map(item => `
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border);">
+          <div><strong>${item.name}</strong> ${item.size ? `(${item.size})` : ''}</div>
+          <div class="mono">${item.quantity} × ${item.sku || ''}</div>
+        </div>
+      `).join('');
+
+      content.innerHTML = `
+        <div class="transfer-detail">
+          <div class="detail-row"><span class="detail-label" data-i18n="fromLocation">From:</span><span class="detail-value">${t.fromLocation?.name} (${t.fromLocation?.code})</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="toLocation">To:</span><span class="detail-value">${t.toLocation?.name} (${t.toLocation?.code})</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="transferStatus">Status:</span><span class="detail-value transfer-badge ${getStatusBadgeClass(t.status)}" data-i18n="${t.status === 'draft' ? 'statusDraft' : t.status === 'requested' ? 'statusRequested' : t.status === 'approved' ? 'statusApproved' : t.status === 'dispatched' ? 'statusDispatched' : t.status === 'received' ? 'statusReceived' : t.status === 'cancelled' ? 'statusCancelled' : 'statusPartial'}">${t(t.status)}</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="date">Requested:</span><span class="detail-value">${formatDate(t.requestedAt || t.createdAt)}</span></div>
+          ${t.approvedAt ? `<div class="detail-row"><span class="detail-label">Approved:</span><span class="detail-value">${formatDate(t.approvedAt)}</span></div>` : ''}
+          ${t.dispatchedAt ? `<div class="detail-row"><span class="detail-label">Dispatched:</span><span class="detail-value">${formatDate(t.dispatchedAt)}</span></div>` : ''}
+          ${t.receivedAt ? `<div class="detail-row"><span class="detail-label">Received:</span><span class="detail-value">${formatDate(t.receivedAt)}</span></div>` : ''}
+        </div>
+        <div class="section-title" data-i18n="transferItems" style="margin-top: 16px;">Items</div>
+        ${itemsHtml}
+        <div class="action-buttons" style="margin-top: 16px;">
+          ${t.status === 'draft' || t.status === 'requested' ? `
+            <button class="btn btn-primary" onclick="approveTransfer('${t._id}')" data-i18n="approveTransfer">Approve</button>
+            <button class="btn btn-secondary" onclick="cancelTransfer('${t._id}')" data-i18n="cancelTransfer">Cancel</button>
+          ` : ''}
+          ${t.status === 'approved' ? `
+            <button class="btn btn-primary" onclick="dispatchTransfer('${t._id}')" data-i18n="dispatchTransfer">Dispatch</button>
+            <button class="btn btn-secondary" onclick="cancelTransfer('${t._id}')" data-i18n="cancelTransfer">Cancel</button>
+          ` : ''}
+          ${t.status === 'dispatched' ? `
+            <button class="btn btn-success" onclick="receiveTransfer('${t._id}')" data-i18n="receiveTransfer">Receive</button>
+          ` : ''}
+          ${t.status === 'partial' ? `
+            <button class="btn btn-success" onclick="receiveTransfer('${t._id}')" data-i18n="receiveTransfer">Receive More</button>
+          ` : ''}
+        </div>
+      `;
+
+      modal.classList.add('show');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.remove('show');
+    }
+
+    async function approveTransfer(id) {
+      const notes = prompt(t('dispatchNotes') + ' (optional)');
+      const result = await apiFetch(`/transfers/${id}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({ dispatchNotes: notes })
+      });
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('approveTransfer'), 'success');
+        closeDetailModal();
+        loadTransfers();
+      } else {
+        showAlert('detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function dispatchTransfer(id) {
+      const notes = prompt(t('dispatchNotes') + ' (optional)');
+      const result = await apiFetch(`/transfers/${id}/dispatch`, {
+        method: 'POST',
+        body: JSON.stringify({ dispatchNotes: notes })
+      });
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('dispatchTransfer'), 'success');
+        closeDetailModal();
+        loadTransfers();
+      } else {
+        showAlert('detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function receiveTransfer(id) {
+      const modal = document.getElementById('detail-modal');
+      const t = await (await apiFetch(`/transfers/${id}`)).data;
+      
+      let itemsHtml = t.items.map(item => `
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border);">
+          <div><strong>${item.name}</strong> ${item.size ? `(${item.size})` : ''}</div>
+          <div>
+            <input type="number" class="receive-qty" data-item-id="${item.itemId}" min="1" max="${item.quantity}" value="${item.quantity}" style="width: 80px; padding: 6px;">
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('detail-content').innerHTML = `
+        <div class="section-title" data-i18n="receiveTransfer">Receive Transfer</div>
+        ${itemsHtml}
+        <div class="form-group" style="margin-top: 16px;">
+          <label data-i18n="receiveNotes">Receive Notes</label>
+          <textarea id="receive-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+        </div>
+        <div class="action-buttons" style="margin-top: 16px;">
+          <button class="btn btn-success" onclick="confirmReceive('${id}')" data-i18n="receiveTransfer">Confirm Receive</button>
+          <button class="btn btn-secondary" onclick="showTransferDetail(${JSON.stringify(t).replace(/"/g, '"')})" data-i18n="cancel">Cancel</button>
+        </div>
+      `;
+
+      modal.classList.add('show');
+    }
+
+    async function confirmReceive(id) {
+      const receivedItems = [];
+      document.querySelectorAll('.receive-qty').forEach(input => {
+        const qty = parseInt(input.value) || 0;
+        if (qty > 0) {
+          receivedItems.push({ itemId: input.dataset.itemId, quantity: qty });
+        }
+      });
+
+      const notes = document.getElementById('receive-notes')?.value || '';
+      
+      const result = await apiFetch(`/transfers/${id}/receive`, {
+        method: 'POST',
+        body: JSON.stringify({ receivedItems, receiveNotes: notes })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('receiveTransfer'), 'success');
+        closeDetailModal();
+        loadTransfers();
+      } else {
+        showAlert('detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function cancelTransfer(id) {
+      const reason = prompt(t('notes') + ' (required for cancellation)');
+      if (!reason) return;
+
+      const result = await apiFetch(`/transfers/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('cancelTransfer'), 'success');
+        closeDetailModal();
+        loadTransfers();
+      } else {
+        showAlert('detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    loadTransfers();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+
+    document.getElementById('transfer-modal').addEventListener('click', e => {
+      if (e.target.id === 'transfer-modal') closeModal();
+    });
+    document.getElementById('detail-modal').addEventListener('click', e => {
+      if (e.target.id === 'detail-modal') closeDetailModal();
+    });
+  </script>
+</body>
+</html>

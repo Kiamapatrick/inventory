@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Purchase Orders</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .po-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-draft { background: rgba(14, 165, 233, 0.15); color: var(--accent2); }
+    .badge-sent { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .badge-acknowledged { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-confirmed { background: rgba(232, 255, 71, 0.15); color: var(--accent); }
+    .badge-partial { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .badge-received { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-cancelled { background: rgba(255, 59, 59, 0.15); color: var(--danger); }
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 800px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 60px;
+      gap: 8px;
+      align-items: end;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .item-row.header {
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--border);
+    }
+    .item-row input, .item-row select {
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .modal-large {
+      max-width: 1000px;
+    }
+    .po-detail {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 13px;
+    }
+    .detail-label { color: var(--text-muted); }
+    .detail-value { font-weight: 600; font-family: var(--mono); }
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: var(--radius);
+    }
+    .tab-btn {
+      background: none; border: none; padding: 10px 16px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--surface); color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="locations.html" data-i18n="locations">Locations</a>
+      <a href="transfers.html" data-i18n="stockTransfers">Transfers</a>
+      <a href="suppliers.html" data-i18n="suppliers">Suppliers</a>
+      <a href="purchase-orders.html" data-i18n="purchaseOrders" class="active">Purchase Orders</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="purchaseOrders">Purchase Orders</div>
+          <div class="page-sub" data-i18n="poSub">Manage purchase orders and supplier relationships</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()" data-i18n="createPO">+ Create PO</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('orders')" data-i18n="purchaseOrders">Orders</button>
+      <button class="tab-btn" onclick="switchTab('reorder')" data-i18n="reorderSuggestions">Reorder Suggestions</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-orders">
+      <div class="filter-bar">
+        <select id="filter-supplier" onchange="filterPOs()">
+          <option value="" data-i18n="all">All Suppliers</option>
+        </select>
+        <select id="filter-location" onchange="filterPOs()">
+          <option value="" data-i18n="all">All Locations</option>
+        </select>
+        <select id="filter-status" onchange="filterPOs()">
+          <option value="" data-i18n="all">All Status</option>
+          <option value="draft" data-i18n="poDraft">Draft</option>
+          <option value="sent" data-i18n="poSent">Sent</option>
+          <option value="acknowledged" data-i18n="poAcknowledged">Acknowledged</option>
+          <option value="confirmed" data-i18n="poConfirmed">Confirmed</option>
+          <option value="partial" data-i18n="poPartial">Partial</option>
+          <option value="received" data-i18n="poReceived">Received</option>
+          <option value="cancelled" data-i18n="poCancelled">Cancelled</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadPOs()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="poNumber">PO #</th>
+              <th data-i18n="supplier">Supplier</th>
+              <th data-i18n="location">Location</th>
+              <th data-i18n="poStatus">Status</th>
+              <th data-i18n="total">Total</th>
+              <th data-i18n="expectedDate">Expected</th>
+              <th data-i18n="date">Ordered</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="pos-body">
+            <tr><td colspan="8"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="pagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;"></div>
+    </div>
+
+    <div class="tab-panel" id="tab-reorder">
+      <div class="filter-bar">
+        <select id="reorder-location" onchange="loadReorderSuggestions()">
+          <option value="" data-i18n="all">All Locations</option>
+        </select>
+        <input type="number" id="reorder-threshold" value="10" min="1" placeholder="Threshold" style="width: 100px;" data-i18n-placeholder="threshold">
+        <button class="btn btn-primary" onclick="loadReorderSuggestions()" data-i18n="applyFilter">Generate</button>
+      </div>
+
+      <div id="reorder-content">
+        <div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE PO MODAL -->
+  <div class="modal-overlay" id="po-modal">
+    <div class="modal modal-large">
+      <div class="modal-title" id="modal-title" data-i18n="createPO">Create Purchase Order</div>
+      <div id="modal-alert" class="alert"></div>
+      <form id="po-form" onsubmit="return savePO(event)">
+        <div class="form-stack" style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="supplier">Supplier *</label>
+              <select id="po-supplier" required onchange="onSupplierChange()">
+                <option value="" data-i18n="selectSupplier">Select supplier</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="location">Location *</label>
+              <select id="po-location" required>
+                <option value="" data-i18n="selectLocation">Select location</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="expectedDate">Expected Date</label>
+              <input type="date" id="po-expected" data-i18n-placeholder="expectedDate">
+            </div>
+            <div class="form-group">
+              <label data-i18n="notes">Notes</label>
+              <input type="text" id="po-notes" placeholder="Internal notes" data-i18n-placeholder="notes">
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title" data-i18n="transferItems">Order Items</div>
+            <div class="item-row header">
+              <div data-i18n="itemName">Item</div>
+              <div data-i18n="size">Size</div>
+              <div data-i18n="quantity">Qty</div>
+              <div data-i18n="price">Unit Price</div>
+              <div data-i18n="vatRate">VAT %</div>
+              <div data-i18n="total">Total</div>
+              <div></div>
+            </div>
+            <div id="po-items"></div>
+            <button type="button" class="btn btn-secondary" onclick="addPOItem()" style="margin-top: 12px;" data-i18n="addItem">+ Add Item</button>
+            <div class="detail-row" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+              <span class="detail-label" data-i18n="total">Order Total</span>
+              <span class="detail-value" id="po-total">KES 0</span>
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px; margin-top: 8px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;" data-i18n="save">Create PO</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PO DETAIL MODAL -->
+  <div class="modal-overlay" id="po-detail-modal">
+    <div class="modal modal-large">
+      <div class="modal-title" id="po-detail-title" data-i18n="poNumber">PO Details</div>
+      <div id="po-detail-alert" class="alert"></div>
+      <div id="po-detail-content"></div>
+      <div style="display: flex; gap: 8px; margin-top: 16px;">
+        <button class="btn btn-secondary" onclick="closePODetailModal()" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allPOs = [];
+    let allSuppliers = [];
+    let allLocations = [];
+    let currentPage = 1;
+    const pageSize = 20;
+    let itemCounter = 0;
+
+    async function loadPOs() {
+      const [posRes, suppliersRes, locationsRes] = await Promise.all([
+        apiFetch('/purchase-orders?limit=200'),
+        apiFetch('/suppliers?limit=100'),
+        apiFetch('/locations?limit=100')
+      ]);
+      if (posRes?.ok) allPOs = posRes.data;
+      if (suppliersRes?.ok) {
+        allSuppliers = suppliersRes.data;
+        populateSupplierFilter();
+        populateSupplierSelect();
+      }
+      if (locationsRes?.ok) {
+        allLocations = locationsRes.data;
+        populateLocationFilter();
+        populateLocationSelect();
+      }
+      filterPOs();
+    }
+
+    function populateSupplierFilter() {
+      const select = document.getElementById('filter-supplier');
+      select.innerHTML = '<option value="" data-i18n="all">All Suppliers</option>' +
+        allSuppliers.map(s => `<option value="${s._id}">${s.name} (${s.code})</option>`).join('');
+    }
+
+    function populateSupplierSelect() {
+      const select = document.getElementById('po-supplier');
+      select.innerHTML = '<option value="" data-i18n="selectSupplier">Select supplier</option>' +
+        allSuppliers.filter(s => s.isActive).map(s => `<option value="${s._id}">${s.name} (${s.code})</option>`).join('');
+    }
+
+    function populateLocationFilter() {
+      const select = document.getElementById('filter-location');
+      select.innerHTML = '<option value="" data-i18n="all">All Locations</option>' +
+        allLocations.map(l => `<option value="${l._id}">${l.name} (${l.code})</option>`).join('');
+    }
+
+    function populateLocationSelect() {
+      const select = document.getElementById('po-location');
+      select.innerHTML = '<option value="" data-i18n="selectLocation">Select location</option>' +
+        allLocations.filter(l => l.isActive).map(l => `<option value="${l._id}">${l.name} (${l.code})</option>`).join('');
+    }
+
+    function filterPOs() {
+      const supplier = document.getElementById('filter-supplier').value;
+      const location = document.getElementById('filter-location').value;
+      const status = document.getElementById('filter-status').value;
+
+      let filtered = allPOs.filter(po => {
+        const matchesSupplier = !supplier || po.supplierId?._id === supplier;
+        const matchesLocation = !location || po.locationId?._id === location;
+        const matchesStatus = !status || po.status === status;
+        return matchesSupplier && matchesLocation && matchesStatus;
+      });
+
+      currentPage = 1;
+      renderPOs(filtered);
+      renderPagination(filtered.length);
+    }
+
+    function getStatusBadgeClass(status) {
+      return `badge-${status}`;
+    }
+
+    function renderPOs(pos) {
+      const tbody = document.getElementById('pos-body');
+      const start = (currentPage - 1) * pageSize;
+      const pagePOs = pos.slice(start, start + pageSize);
+
+      if (!pagePOs.length) {
+        tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p data-i18n="noPOs">No purchase orders found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pagePOs.map(po => `
+        <tr>
+          <td class="mono" style="font-size:12px;">${po.poNumber}</td>
+          <td>${po.supplierId?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${po.supplierId?.code})</span></td>
+          <td>${po.locationId?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${po.locationId?.code})</span></td>
+          <td><span class="po-badge ${getStatusBadgeClass(po.status)}" data-i18n="${po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled'}">${t(po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled')}</span></td>
+          <td class="mono text-danger">${formatMoney(po.totalAmount)}</td>
+          <td class="mono" style="font-size:11px;">${po.expectedDate ? formatDate(po.expectedDate).split(',')[0] : '—'}</td>
+          <td class="mono" style="font-size:11px;">${formatDate(po.orderedAt || po.createdAt).split(',')[0]}</td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewPO('${po._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              ${po.status === 'draft' ? `<button class="btn btn-sm btn-primary" onclick="sendPO('${po._id}')" data-i18n="sendPO">📤</button>` : ''}
+              ${po.status === 'sent' ? `<button class="btn btn-sm btn-primary" onclick="acknowledgePO('${po._id}')" data-i18n="acknowledgePO">✓</button>` : ''}
+              ${po.status === 'acknowledged' ? `<button class="btn btn-sm btn-primary" onclick="confirmPO('${po._id}')" data-i18n="confirmPO">✓✓</button>` : ''}
+              ${(po.status === 'confirmed' || po.status === 'partial') ? `<button class="btn btn-sm btn-success" onclick="receivePO('${po._id}')" data-i18n="receivePO">📥</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterPOs();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.onclick.toString().includes(tab)));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+      
+      if (tab === 'reorder') {
+        loadReorderSuggestions();
+      }
+    }
+
+    async function loadReorderSuggestions() {
+      const locationId = document.getElementById('reorder-location').value;
+      const threshold = parseInt(document.getElementById('reorder-threshold').value) || 10;
+      
+      const result = await apiFetch(`/purchase-orders/reorder-suggestions?locationId=${locationId}&threshold=${threshold}`);
+      const container = document.getElementById('reorder-content');
+      
+      if (result?.ok) {
+        const { suggestions } = result.data;
+        if (!suggestions.length) {
+          container.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><p data-i18n="noReorder">No reorder suggestions at current threshold</p></div>`;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="itemName">Item</th>
+                  <th data-i18n="size">Size</th>
+                  <th data-i18n="inStock">In Stock</th>
+                  <th data-i18n="threshold">Threshold</th>
+                  <th data-i18n="suggestedQty">Suggested Qty</th>
+                  <th data-i18n="supplier">Preferred Supplier</th>
+                  <th data-i18n="leadTimeDays">Lead Time</th>
+                  <th data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${suggestions.map(s => `
+                  <tr>
+                    <td><strong>${s.name}</strong></td>
+                    <td>${s.size || '—'}</td>
+                    <td class="mono text-danger">${s.inStock}</td>
+                    <td class="mono">${threshold}</td>
+                    <td class="mono text-warning">${s.suggestedQty}</td>
+                    <td>${s.supplier?.name || '—'}</td>
+                    <td>${s.supplier?.leadTimeDays || 7} days</td>
+                    <td>
+                      <button class="btn btn-sm btn-primary" onclick="createPOFromSuggestion('${s.name}', '${s.size || ''}', ${s.suggestedQty}, '${s.supplier?._id || ''}', '${s.supplier?.leadTimeDays || 7}')" data-i18n="createPO">Create PO</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `<div class="empty-state"><p>${t('error')}</p></div>`;
+      }
+    }
+
+    function getStatusBadgeClass(status) {
+      return `badge-${status}`;
+    }
+
+    function renderPOs(pos) {
+      const tbody = document.getElementById('pos-body');
+      const start = (currentPage - 1) * pageSize;
+      const pagePOs = pos.slice(start, start + pageSize);
+
+      if (!pagePOs.length) {
+        tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p data-i18n="noPOs">No purchase orders found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pagePOs.map(po => `
+        <tr>
+          <td class="mono" style="font-size:12px;">${po.poNumber}</td>
+          <td>${po.supplierId?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${po.supplierId?.code})</span></td>
+          <td>${po.locationId?.name || '—'} <span class="mono" style="font-size:11px; color:var(--text-muted)">(${po.locationId?.code})</span></td>
+          <td><span class="po-badge ${getStatusBadgeClass(po.status)}" data-i18n="${po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled'}">${t(po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled')}</span></td>
+          <td class="mono text-danger">${formatMoney(po.totalAmount)}</td>
+          <td class="mono" style="font-size:11px;">${po.expectedDate ? formatDate(po.expectedDate).split(',')[0] : '—'}</td>
+          <td class="mono" style="font-size:11px;">${formatDate(po.orderedAt || po.createdAt).split(',')[0]}</td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewPO('${po._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              ${po.status === 'draft' ? `<button class="btn btn-sm btn-primary" onclick="sendPO('${po._id}')" data-i18n="sendPO">📤</button>` : ''}
+              ${po.status === 'sent' ? `<button class="btn btn-sm btn-primary" onclick="acknowledgePO('${po._id}')" data-i18n="acknowledgePO">✓</button>` : ''}
+              ${po.status === 'acknowledged' ? `<button class="btn btn-sm btn-primary" onclick="confirmPO('${po._id}')" data-i18n="confirmPO">✓✓</button>` : ''}
+              ${(po.status === 'confirmed' || po.status === 'partial') ? `<button class="btn btn-sm btn-success" onclick="receivePO('${po._id}')" data-i18n="receivePO">📥</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterPOs();
+    }
+
+    function openModal(id = null) {
+      // For now, only create new POs
+      const modal = document.getElementById('po-modal');
+      const form = document.getElementById('po-form');
+      const title = document.getElementById('modal-title');
+      
+      form.reset();
+      document.getElementById('modal-alert').className = 'alert';
+      itemCounter = 0;
+      
+      title.textContent = t('createPO');
+      title.dataset.i18n = 'createPO';
+      document.getElementById('po-items').innerHTML = '';
+      addPOItem();
+      modal.classList.add('show');
+    }
+
+    async function onSupplierChange() {
+      // Could load supplier-specific info like lead time, categories
+    }
+
+    function closeModal() {
+      document.getElementById('po-modal').classList.remove('show');
+    }
+
+    function addPOItem(item = null) {
+      itemCounter++;
+      const container = document.getElementById('po-items');
+      const div = document.createElement('div');
+      div.className = 'item-row';
+      div.dataset.index = itemCounter;
+      
+      div.innerHTML = `
+        <input type="text" class="po-item-name" placeholder="Item name" ${item ? `value="${item.name}"` : ''} data-i18n-placeholder="itemName">
+        <input type="text" class="po-item-size" placeholder="Size" ${item ? `value="${item.size || ''}"` : ''} data-i18n-placeholder="size">
+        <input type="number" class="po-item-qty" min="1" value="${item ? item.quantity : 1}" data-i18n-placeholder="quantity">
+        <input type="number" class="po-item-price" min="0" step="0.01" value="${item ? item.unitPrice : 0}" data-i18n-placeholder="price">
+        <input type="number" class="po-item-vat" min="0" max="100" value="${item ? item.vatRate : 16}" data-i18n-placeholder="vatRate">
+        <input type="text" class="po-item-total" readonly value="${item ? formatMoney(item.totalPrice) : 'KES 0'}" style="background: var(--bg);">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="removePOItem(${itemCounter})" data-i18n="delete">🗑</button>
+      `;
+      container.appendChild(div);
+
+      const qtyInput = div.querySelector('.po-item-qty');
+      const priceInput = div.querySelector('.po-item-price');
+      const vatInput = div.querySelector('.po-item-vat');
+      const totalInput = div.querySelector('.po-item-total');
+
+      [qtyInput, priceInput, vatInput].forEach(input => {
+        input.addEventListener('input', () => updatePOItemTotal(div));
+      });
+
+      if (!item) {
+        // Could add autocomplete for existing items
+      } else {
+        updatePOItemTotal(div);
+      }
+    }
+
+    function updatePOItemTotal(row) {
+      const qty = parseFloat(row.querySelector('.po-item-qty').value) || 0;
+      const price = parseFloat(row.querySelector('.po-item-price').value) || 0;
+      const vatRate = parseFloat(row.querySelector('.po-item-vat').value) || 0;
+      
+      const subtotal = qty * price;
+      const vatAmount = subtotal * (vatRate / 100);
+      const total = subtotal + vatAmount;
+      
+      row.querySelector('.po-item-total').value = formatMoney(total);
+      updatePOTotal();
+    }
+
+    function updatePOTotal() {
+      let grandTotal = 0;
+      document.querySelectorAll('#po-items .item-row').forEach(row => {
+        const total = row.querySelector('.po-item-total').value;
+        const num = parseFloat(total.replace(/[^\d.-]/g, '')) || 0;
+        grandTotal += num;
+      });
+      document.getElementById('po-total').textContent = formatMoney(grandTotal);
+    }
+
+    function removePOItem(index) {
+      const row = document.querySelector(`[data-index="${index}"]`);
+      if (row) {
+        row.remove();
+        updatePOTotal();
+      }
+    }
+
+    async function savePO(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('modal-alert');
+      alertEl.className = 'alert';
+
+      const supplierId = document.getElementById('po-supplier').value;
+      const locationId = document.getElementById('po-location').value;
+      const expectedDate = document.getElementById('po-expected').value;
+      const notes = document.getElementById('po-notes').value.trim();
+
+      if (!supplierId || !locationId) {
+        showAlert('modal-alert', t('error') + ': ' + t('supplier') + ', ' + t('location') + ' required', 'danger');
+        return false;
+      }
+
+      const items = [];
+      document.querySelectorAll('#po-items .item-row').forEach(row => {
+        const name = row.querySelector('.po-item-name').value.trim();
+        const size = row.querySelector('.po-item-size').value.trim();
+        const qty = parseInt(row.querySelector('.po-item-qty').value) || 0;
+        const price = parseFloat(row.querySelector('.po-item-price').value) || 0;
+        const vatRate = parseFloat(row.querySelector('.po-item-vat').value) || 16;
+        
+        if (name && qty > 0) {
+          const subtotal = qty * price;
+          const vatAmount = subtotal * (vatRate / 100);
+          items.push({
+            name,
+            size,
+            quantity: qty,
+            unitPrice: price,
+            vatRate,
+            vatAmount,
+            totalPrice: subtotal + vatAmount,
+            locationId
+          });
+        }
+      });
+
+      if (items.length === 0) {
+        showAlert('modal-alert', t('error') + ': At least one item required', 'danger');
+        return false;
+      }
+
+      const data = {
+        supplierId,
+        locationId,
+        items,
+        expectedDate: expectedDate || null,
+        notes
+      };
+
+      const result = await apiFetch('/purchase-orders', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('createPO'), 'success');
+        closeModal();
+        loadPOs();
+      } else {
+        showAlert('modal-alert', result?.data?.msg || t('error'), 'danger');
+      }
+      return false;
+    }
+
+    function closeModal() {
+      document.getElementById('po-modal').classList.remove('show');
+    }
+
+    async function viewPO(id) {
+      const result = await apiFetch(`/purchase-orders/${id}`);
+      if (result?.ok) {
+        showPODetail(result.data);
+      }
+    }
+
+    function showPODetail(po) {
+      const modal = document.getElementById('po-detail-modal');
+      const content = document.getElementById('po-detail-content');
+      document.getElementById('po-detail-title').textContent = `${t('poNumber')}: ${po.poNumber}`;
+      document.getElementById('po-detail-alert').className = 'alert';
+
+      const itemsHtml = po.items.map(item => `
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border);">
+          <div><strong>${item.name}</strong> ${item.size ? `(${item.size})` : ''}</div>
+          <div class="mono">${item.quantity} × ${formatMoney(item.unitPrice)} = ${formatMoney(item.totalPrice)}</div>
+        </div>
+      `).join('');
+
+      content.innerHTML = `
+        <div class="po-detail">
+          <div class="detail-row"><span class="detail-label" data-i18n="supplier">Supplier:</span><span class="detail-value">${po.supplierId?.name} (${po.supplierId?.code})</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="location">Location:</span><span class="detail-value">${po.locationId?.name} (${po.locationId?.code})</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="poStatus">Status:</span><span class="detail-value po-badge ${getStatusBadgeClass(po.status)}" data-i18n="${po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled'}">${t(po.status === 'draft' ? 'poDraft' : po.status === 'sent' ? 'poSent' : po.status === 'acknowledged' ? 'poAcknowledged' : po.status === 'confirmed' ? 'poConfirmed' : po.status === 'partial' ? 'poPartial' : po.status === 'received' ? 'poReceived' : 'poCancelled')}</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="total">Total:</span><span class="detail-value text-danger">${formatMoney(po.totalAmount)}</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="expectedDate">Expected:</span><span class="detail-value">${po.expectedDate ? formatDate(po.expectedDate).split(',')[0] : '—'}</span></div>
+          <div class="detail-row"><span class="detail-label" data-i18n="date">Ordered:</span><span class="detail-value">${formatDate(po.orderedAt || po.createdAt)}</span></div>
+        </div>
+        <div class="section-title" data-i18n="transferItems" style="margin-top: 16px;">Items</div>
+        ${itemsHtml}
+        <div class="action-buttons" style="margin-top: 16px;">
+          ${po.status === 'draft' ? `
+            <button class="btn btn-primary" onclick="sendPO('${po._id}')" data-i18n="sendPO">Send PO</button>
+            <button class="btn btn-secondary" onclick="cancelPO('${po._id}')" data-i18n="cancelPO">Cancel</button>
+          ` : ''}
+          ${po.status === 'sent' ? `
+            <button class="btn btn-primary" onclick="acknowledgePO('${po._id}')" data-i18n="acknowledgePO">Acknowledge</button>
+            <button class="btn btn-secondary" onclick="cancelPO('${po._id}')" data-i18n="cancelPO">Cancel</button>
+          ` : ''}
+          ${po.status === 'acknowledged' ? `
+            <button class="btn btn-primary" onclick="confirmPO('${po._id}')" data-i18n="confirmPO">Confirm</button>
+            <button class="btn btn-secondary" onclick="cancelPO('${po._id}')" data-i18n="cancelPO">Cancel</button>
+          ` : ''}
+          ${(po.status === 'confirmed' || po.status === 'partial') ? `
+            <button class="btn btn-success" onclick="receivePO('${po._id}')" data-i18n="receivePO">Receive</button>
+          ` : ''}
+        </div>
+      `;
+
+      modal.classList.add('show');
+    }
+
+    function closePODetailModal() {
+      document.getElementById('po-detail-modal').classList.remove('show');
+    }
+
+    async function sendPO(id) {
+      const result = await apiFetch(`/purchase-orders/${id}/send`, { method: 'POST' });
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('sendPO'), 'success');
+        closePODetailModal();
+        loadPOs();
+      } else {
+        showAlert('po-detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function acknowledgePO(id) {
+      const notes = prompt(t('supplierNotes') + ' (optional)');
+      const expectedDate = prompt(t('expectedDate') + ' (YYYY-MM-DD, optional)');
+      
+      const result = await apiFetch(`/purchase-orders/${id}/acknowledge`, {
+        method: 'POST',
+        body: JSON.stringify({ supplierNotes: notes, expectedDate: expectedDate || null })
+      });
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('acknowledgePO'), 'success');
+        closePODetailModal();
+        loadPOs();
+      } else {
+        showAlert('po-detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function confirmPO(id) {
+      const result = await apiFetch(`/purchase-orders/${id}/confirm`, { method: 'POST' });
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('confirmPO'), 'success');
+        closePODetailModal();
+        loadPOs();
+      } else {
+        showAlert('po-detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function receivePO(id) {
+      const po = await (await apiFetch(`/purchase-orders/${id}`)).data;
+      
+      let itemsHtml = po.items.map(item => `
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border);">
+          <div><strong>${item.name}</strong> ${item.size ? `(${item.size})` : ''}</div>
+          <div>
+            Ordered: ${item.quantity} | Received: ${item.receivedQuantity}
+            <input type="number" class="receive-qty" data-item-id="${item.itemId || item._id}" min="0" max="${item.quantity - item.receivedQuantity}" value="${item.quantity - item.receivedQuantity}" style="width: 80px; padding: 6px; margin-left: 8px;">
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('po-detail-content').innerHTML = `
+        <div class="section-title" data-i18n="receivePO">Receive PO</div>
+        ${itemsHtml}
+        <div class="form-group" style="margin-top: 16px;">
+          <label data-i18n="receiveNotes">Receive Notes</label>
+          <textarea id="receive-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+        </div>
+        <div class="action-buttons" style="margin-top: 16px;">
+          <button class="btn btn-success" onclick="confirmReceive('${id}')" data-i18n="receivePO">Confirm Receive</button>
+          <button class="btn btn-secondary" onclick="showPODetail(${JSON.stringify(po).replace(/"/g, '"')})" data-i18n="cancel">Cancel</button>
+        </div>
+      `;
+
+      document.getElementById('po-detail-modal').classList.add('show');
+    }
+
+    async function confirmReceive(id) {
+      const receivedItems = [];
+      document.querySelectorAll('.receive-qty').forEach(input => {
+        const qty = parseInt(input.value) || 0;
+        if (qty > 0) {
+          receivedItems.push({ itemId: input.dataset.itemId, quantity: qty });
+        }
+      });
+
+      const notes = document.getElementById('receive-notes')?.value || '';
+      
+      const result = await apiFetch(`/purchase-orders/${id}/receive`, {
+        method: 'POST',
+        body: JSON.stringify({ receivedItems, receiveNotes: notes })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('receivePO'), 'success');
+        closePODetailModal();
+        loadPOs();
+      } else {
+        showAlert('po-detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function cancelPO(id) {
+      const reason = prompt(t('notes') + ' (required for cancellation)');
+      if (!reason) return;
+
+      const result = await apiFetch(`/purchase-orders/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + t('cancelPO'), 'success');
+        closePODetailModal();
+        loadPOs();
+      } else {
+        showAlert('po-detail-alert', result?.data?.msg || t('error'), 'danger');
+      }
+    }
+
+    async function createPOFromSuggestion(name, size, qty, supplierId, leadTime) {
+      const supplier = allSuppliers.find(s => s._id === supplierId);
+      if (!supplier) return;
+
+      document.getElementById('po-supplier').value = supplierId;
+      document.getElementById('po-expected').value = new Date(Date.now() + leadTime * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      
+      document.getElementById('po-items').innerHTML = '';
+      itemCounter = 0;
+      addPOItem({ name, size, quantity: qty, unitPrice: 0, vatRate: 16 });
+      
+      document.getElementById('tab-orders').classList.add('active');
+      document.getElementById('tab-reorder').classList.remove('active');
+      document.getElementById('panel-orders').classList.add('active');
+      document.getElementById('panel-reorder').classList.remove('active');
+      switchTab('orders');
+      openModal();
+    }
+
+    loadPOs();
+    loadReorderSuggestions();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+
+    document.getElementById('po-modal').addEventListener('click', e => {
+      if (e.target.id === 'po-modal') closeModal();
+    });
+    document.getElementById('po-detail-modal').addEventListener('click', e => {
+      if (e.target.id === 'po-detail-modal') closePODetailModal();
+    });
+  </script>
+</body>
+</html>

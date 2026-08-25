@@ -10,6 +10,7 @@ connectDB();
 
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/items', require('./routes/itemRoutes'));
@@ -23,6 +24,11 @@ app.use('/api/credit', require('./routes/creditRoutes'));
 app.use('/api/invoices', require('./routes/invoiceRoutes'));
 app.use('/api/tims', require('./routes/timsRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
+app.use('/api/locations', require('./routes/locationRoutes'));
+app.use('/api/transfers', require('./routes/stockTransferRoutes'));
+app.use('/api/suppliers', require('./routes/supplierRoutes'));
+app.use('/api/purchase-orders', require('./routes/purchaseOrderRoutes'));
+app.use('/api/africastalking', require('./routes/africastalkingRoutes'));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
