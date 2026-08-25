@@ -390,3 +390,73 @@ async function sendSMS(data) {
 async function getATBalance() {
   return apiFetch('/africastalking/balance');
 }
+
+// Intelligence API
+async function processVoiceCommand(text) {
+  return apiFetch('/intelligence/voice', {
+    method: 'POST',
+    body: JSON.stringify({ text })
+  });
+}
+
+async function getVoiceCommands() {
+  return apiFetch('/intelligence/voice/commands');
+}
+
+async function getSmartAlertsReport() {
+  return apiFetch('/intelligence/alerts/stock-health');
+}
+
+async function triggerSmartAlertsCheck() {
+  return apiFetch('/intelligence/alerts/check', { method: 'POST' });
+}
+
+async function getDemandForecast(itemName, size, params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/forecast/${encodeURIComponent(itemName)}/${encodeURIComponent(size)}?${query}`);
+}
+
+async function getReorderRecommendations(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/reorder-recommendations?${query}`);
+}
+
+async function getCohortAnalysis(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/cohort?${query}`);
+}
+
+async function getABCAnalysis(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/abc?${query}`);
+}
+
+async function getMarginAnalysis(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/margin?${query}`);
+}
+
+async function getCustomerAnalytics(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/customers?${query}`);
+}
+
+async function getSalesTrends(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/trends?${query}`);
+}
+
+async function getTopProducts(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/top-products?${query}`);
+}
+
+async function getStaffPerformance(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/staff?${query}`);
+}
+
+async function getDashboardAnalytics(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/intelligence/analytics/dashboard?${query}`);
+}

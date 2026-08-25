@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Intelligence</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .intelligence-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: var(--radius);
+      flex-wrap: wrap;
+    }
+    .intel-tab {
+      background: none; border: none; padding: 10px 16px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .intel-tab.active { background: var(--surface); color: var(--text); }
+    .intel-panel { display: none; }
+    .intel-panel.active { display: block; animation: fadeIn 0.2s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .voice-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .voice-btn {
+      width: 100px; height: 100px; border-radius: 50%;
+      background: var(--accent); border: none; color: #000;
+      font-size: 24px; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center;
+      transition: all 0.2s; margin: 16px 0;
+    }
+    .voice-btn.listening {
+      background: var(--danger);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    .voice-transcript {
+      min-height: 60px;
+      padding: 16px;
+      background: var(--bg);
+      border-radius: var(--radius);
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 16px;
+    }
+    .stat-grid-intel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-card-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card-value { font-size: 24px; font-weight: 800; font-family: var(--mono); margin-top: 4px; }
+    .stat-card-value.critical { color: var(--danger); }
+    .stat-card-value.high { color: var(--warning); }
+    .stat-card-value.medium { color: var(--accent2); }
+    .stat-card-value.low { color: var(--success); }
+    .stat-card-value.healthy { color: var(--success); }
+    .chart-placeholder {
+      height: 300px;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 12px; }
+    th { background: var(--bg); font-weight: 700; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: 700; font-family: var(--mono); }
+    .badge-critical { background: rgba(255,59,59,0.15); color: var(--danger); }
+    .badge-high { background: rgba(255,107,53,0.15); color: var(--accent2); }
+    .badge-medium { background: rgba(255,170,0,0.15); color: #ffaa00; }
+    .badge-low { background: rgba(71,255,160,0.1); color: var(--success); }
+    .badge-healthy { background: rgba(71,255,160,0.1); color: var(--success); }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .filter-bar input, .filter-bar select { max-width: 180px; padding: 8px 12px; font-size: 12px; }
+    .alert-item {
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+    }
+    .alert-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .alert-title { font-weight: 700; }
+    .alert-details { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+    .mobile-install {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      max-width: 320px;
+    }
+    .mobile-install.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="locations.html" data-i18n="locations">Locations</a>
+      <a href="transfers.html" data-i18n="stockTransfers">Transfers</a>
+      <a href="suppliers.html" data-i18n="suppliers">Suppliers</a>
+      <a href="purchase-orders.html" data-i18n="purchaseOrders">Purchase Orders</a>
+      <a href="reports.html" data-i18n="reports">Reports</a>
+      <a href="intelligence.html" data-i18n="intelligence" class="active">Intelligence</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="intelligence">Intelligence</div>
+          <div class="page-sub" data-i18n="intelSub">Voice commands, smart alerts, forecasting & analytics</div>
+        </div>
+        <button class="btn btn-primary" onclick="refreshAll()" data-i18n="refresh">↻ Refresh All</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <!-- VOICE COMMANDS -->
+    <div class="voice-section">
+      <h3 data-i18n="voiceCommands">Voice Commands</h3>
+      <p data-i18n="voiceHelp">Try: "Check stock for Nike", "Daily report", "Low stock", "Help"</p>
+      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">
+        <span id="voice-icon">🎤</span>
+      </button>
+      <p id="voice-status" data-i18n="sayCommand">Click to start</p>
+      <div class="voice-transcript" id="voice-transcript"></div>
+    </div>
+
+    <div class="intelligence-tabs">
+      <button class="intel-tab active" onclick="switchTab('alerts')" data-i18n="smartAlerts">Smart Alerts</button>
+      <button class="intel-tab" onclick="switchTab('forecast')" data-i18n="demandForecasting">Forecasting</button>
+      <button class="intel-tab" onclick="switchTab('analytics')" data-i18n="analytics">Analytics</button>
+      <button class="intel-tab" onclick="switchTab('mobile')" data-i18n="mobileApp">Mobile App</button>
+    </div>
+
+    <!-- SMART ALERTS PANEL -->
+    <div class="intel-panel active" id="panel-alerts">
+      <div class="stat-grid-intel" id="alerts-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="critical">Critical</div>
+          <div class="stat-card-value critical" id="stat-critical">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="high">High</div>
+          <div class="stat-card-value high" id="stat-high">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="medium">Medium</div>
+          <div class="stat-card-value medium" id="stat-medium">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="low">Low</div>
+          <div class="stat-card-value low" id="stat-low">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="healthy">Healthy</div>
+          <div class="stat-card-value healthy" id="stat-healthy">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalValue">Total Value</div>
+          <div class="stat-card-value" id="stat-total-value">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" data-i18n="velocityAlerts">Velocity Alerts</div>
+        <div id="alerts-list">
+          <div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" data-i18n="reorderRecommendations">Reorder Recommendations</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="itemName">Item</th>
+                <th data-i18n="size">Size</th>
+                <th data-i18n="inStock">In Stock</th>
+                <th data-i18n="reorderPoint">Reorder Point</th>
+                <th data-i18n="safetyStock">Safety Stock</th>
+                <th data-i18n="suggestedQty">Suggested Qty</th>
+                <th data-i18n="urgency">Urgency</th>
+                <th data-i18n="estimatedCost">Est. Cost</th>
+              </tr>
+            </thead>
+            <tbody id="reorder-body">
+              <tr><td colspan="8"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORECASTING PANEL -->
+    <div class="intel-panel" id="panel-forecast">
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-title" data-i18n="demandForecasting">Demand Forecast</div>
+        <div class="filter-bar">
+          <input type="text" id="fc-item-name" placeholder="Item name" data-i18n-placeholder="itemName">
+          <input type="text" id="fc-item-size" placeholder="Size" data-i18n-placeholder="size">
+          <select id="fc-method">
+            <option value="moving_average" data-i18n="movingAverage">Moving Average</option>
+            <option value="weighted_moving_average" data-i18n="weightedAverage">Weighted Average</option>
+            <option value="exponential_smoothing" data-i18n="exponentialSmoothing">Exponential Smoothing</option>
+            <option value="linear_trend" data-i18n="linearTrend">Linear Trend</option>
+          </select>
+          <input type="number" id="fc-days" value="30" min="7" max="90" style="width: 80px;" data-i18n-placeholder="forecastDays">
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+            <input type="checkbox" id="fc-seasonality"> <span data-i18n="seasonality">Seasonality</span>
+          </label>
+          <button class="btn btn-primary" onclick="runForecast()" data-i18n="applyFilter">Generate Forecast</button>
+        </div>
+      </div>
+
+      <div class="stat-grid-intel" id="forecast-summary">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="avgPrice">Avg Daily Demand</div>
+          <div class="stat-card-value" id="fc-avg-daily">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalValue">Total Forecast</div>
+          <div class="stat-card-value" id="fc-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="peakDay">Peak Day</div>
+          <div class="stat-card-value" id="fc-peak">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="confidence">Confidence</div>
+          <div class="stat-card-value" id="fc-confidence">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" data-i18n="forecast">Forecast</div>
+        <div class="chart-placeholder" id="fc-chart">Chart visualization (integrate Chart.js)</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" data-i18n="historical">Historical & Forecast Data</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="date">Date</th>
+                <th data-i18n="quantity">Qty</th>
+                <th data-i18n="revenue">Revenue</th>
+                <th data-i18n="method">Method</th>
+                <th data-i18n="confidence">Confidence</th>
+              </tr>
+            </thead>
+            <tbody id="fc-table">
+              <tr><td colspan="5"><div class="empty-state"><p data-i18n="noData">Run a forecast to see data</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS PANEL -->
+    <div class="intel-panel" id="panel-analytics">
+      <div class="intelligence-tabs" style="margin-bottom: 16px;">
+        <button class="intel-tab active" onclick="switchAnalyticsTab('cohort')" data-i18n="cohortAnalysis">Cohort</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('abc')" data-i18n="abcAnalysis">ABC</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('margin')" data-i18n="marginAnalysis">Margin</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('customers')" data-i18n="customerAnalytics">Customers</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('trends')" data-i18n="salesTrends">Trends</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('top')" data-i18n="topProducts">Top Products</button>
+        <button class="intel-tab" onclick="switchAnalyticsTab('staff')" data-i18n="staffPerformance">Staff</button>
+      </div>
+
+      <div class="filter-bar" style="margin-bottom: 16px;">
+        <select id="an-period">
+          <option value="30" data-i18n="groupByDay">30 Days</option>
+          <option value="90" data-i18n="groupByWeek">90 Days</option>
+          <option value="180" data-i18n="groupByMonth">180 Days</option>
+          <option value="365" data-i18n="groupByMonth">365 Days</option>
+        </select>
+        <select id="an-group">
+          <option value="day" data-i18n="groupByDay">Day</option>
+          <option value="week" data-i18n="groupByWeek">Week</option>
+          <option value="month" data-i18n="groupByMonth">Month</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadAnalyticsTab()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="intel-panel active" id="an-panel-cohort">
+        <div class="card">
+          <div class="card-title" data-i18n="cohortAnalysis">Revenue Cohort Analysis</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="cohort">Cohort</th>
+                  <th data-i18n="period">Period</th>
+                  <th data-i18n="revenue">Revenue</th>
+                  <th data-i18n="orders">Orders</th>
+                  <th data-i18n="retention">Retention %</th>
+                </tr>
+              </thead>
+              <tbody id="cohort-body">
+                <tr><td colspan="5"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-abc">
+        <div class="stat-grid-intel" id="abc-summary">
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="categoryA">Category A</div>
+            <div class="stat-card-value" id="abc-a">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="categoryB">Category B</div>
+            <div class="stat-card-value" id="abc-b">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="categoryC">Category C</div>
+            <div class="stat-card-value" id="abc-c">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="totalValue">Total Items</div>
+            <div class="stat-card-value" id="abc-total">0</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title" data-i18n="abcAnalysis">ABC Analysis (Revenue)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="rank">Rank</th>
+                  <th data-i18n="itemName">Item</th>
+                  <th data-i18n="size">Size</th>
+                  <th data-i18n="revenue">Revenue</th>
+                  <th data-i18n="quantity">Qty</th>
+                  <th data-i18n="revenueContribution">Rev %</th>
+                  <th data-i18n="cumulative">Cum %</th>
+                  <th data-i18n="category">Category</th>
+                </tr>
+              </thead>
+              <tbody id="abc-body">
+                <tr><td colspan="8"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-margin">
+        <div class="stat-grid-intel" id="margin-summary">
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="totalValue">Total Revenue</div>
+            <div class="stat-card-value" id="mr-revenue">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="grossProfit">Gross Profit</div>
+            <div class="stat-card-value" id="mr-profit">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="marginPct">Margin %</div>
+            <div class="stat-card-value" id="mr-margin">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="markupPct">Markup %</div>
+            <div class="stat-card-value" id="mr-markup">—</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title" data-i18n="marginAnalysis">Margin by Item</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="itemName">Item</th>
+                  <th data-i18n="size">Size</th>
+                  <th data-i18n="revenue">Revenue</th>
+                  <th data-i18n="grossProfit">Gross Profit</th>
+                  <th data-i18n="marginPct">Margin %</th>
+                  <th data-i18n="markupPct">Markup %</th>
+                </tr>
+              </thead>
+              <tbody id="margin-body">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-customers">
+        <div class="stat-grid-intel" id="cust-summary">
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="customers">Total Customers</div>
+            <div class="stat-card-value" id="cust-total">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="champions">Champions</div>
+            <div class="stat-card-value" id="cust-champions">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="loyal">Loyal</div>
+            <div class="stat-card-value" id="cust-loyal">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="atRisk">At Risk</div>
+            <div class="stat-card-value" id="cust-risk">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="lost">Lost</div>
+            <div class="stat-card-value" id="cust-lost">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="newCustomers">New</div>
+            <div class="stat-card-value" id="cust-new">0</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title" data-i18n="customerAnalytics">Top Customers</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="customerName">Name</th>
+                  <th data-i18n="customerType">Type</th>
+                  <th data-i18n="totalValue">Revenue</th>
+                  <th data-i18n="orderCount">Orders</th>
+                  <th data-i18n="avgOrderValue">Avg Order</th>
+                  <th data-i18n="daysOverdue">Days Since</th>
+                </tr>
+              </thead>
+              <tbody id="cust-body">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-trends">
+        <div class="card">
+          <div class="card-title" data-i18n="salesTrends">Sales Trends</div>
+          <div class="chart-placeholder" id="trends-chart">Chart visualization (integrate Chart.js)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="period">Period</th>
+                  <th data-i18n="totalValue">Revenue</th>
+                  <th data-i18n="totalInvoices">Orders</th>
+                  <th data-i18n="items">Items</th>
+                  <th data-i18n="cashSales">Cash</th>
+                  <th data-i18n="creditSales">Credit</th>
+                </tr>
+              </thead>
+              <tbody id="trends-body">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-top">
+        <div class="card">
+          <div class="card-title" data-i18n="topProducts">Top Products</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="rank">Rank</th>
+                  <th data-i18n="itemName">Item</th>
+                  <th data-i18n="size">Size</th>
+                  <th data-i18n="revenue">Revenue</th>
+                  <th data-i18n="quantity">Qty</th>
+                  <th data-i18n="orderCount">Orders</th>
+                </tr>
+              </thead>
+              <tbody id="top-body">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-panel" id="an-panel-staff">
+        <div class="card">
+          <div class="card-title" data-i18n="staffPerformance">Staff Performance</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="user">Staff</th>
+                  <th data-i18n="role">Role</th>
+                  <th data-i18n="totalInvoices">Invoices</th>
+                  <th data-i18n="revenue">Revenue</th>
+                  <th data-i18n="items">Items</th>
+                  <th data-i18n="avgOrderValue">Avg Invoice</th>
+                </tr>
+              </thead>
+              <tbody id="staff-body">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE APP PANEL -->
+    <div class="intel-panel" id="panel-mobile">
+      <div class="card" style="text-align: center; padding: 40px;">
+        <div style="font-size: 64px; margin-bottom: 16px;">📱</div>
+        <h3 data-i18n="mobileApp">Mobile App</h3>
+        <p style="color: var(--text-muted); margin: 16px 0; max-width: 500px; margin-left: auto; margin-right: auto;">
+          StockOS is a Progressive Web App (PWA) that works offline and can be installed on your phone like a native app.
+        </p>
+        <div class="stat-grid-intel" style="max-width: 500px; margin: 24px auto;">
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="offlineReady">Offline Ready</div>
+            <div class="stat-card-value healthy" id="mobile-offline">✓</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="pushNotifications">Push Notifications</div>
+            <div class="stat-card-value" id="mobile-push">✓</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-title" data-i18n="installApp">Installable</div>
+            <div class="stat-card-value healthy" id="mobile-install">✓</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="install-btn" onclick="installApp()" style="margin-top: 16px;" data-i18n="installApp">Install App</button>
+        <p style="margin-top: 24px; color: var(--text-muted); font-size: 12px; font-family: var(--mono);">
+          For native iOS/Android builds, run: <code>npx cap add ios && npx cap add android</code>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile install prompt -->
+  <div class="mobile-install hidden" id="mobile-install-prompt">
+    <strong data-i18n="installApp">Install StockOS</strong>
+    <p style="margin: 8px 0; font-size: 13px; color: var(--text-muted);">Add to home screen for offline access</p>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-primary" style="flex: 1;" onclick="installApp()" data-i18n="installApp">Install</button>
+      <button class="btn btn-secondary" style="flex: 1;" onclick="dismissInstallPrompt()" data-i18n="cancel">Later</button>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let currentTab = 'alerts';
+    let currentAnalyticsTab = 'cohort';
+    let deferredPrompt;
+    let recognition;
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.intel-tab').forEach(b => b.classList.toggle('active', b.onclick.toString().includes(`'${tab}'`)));
+      document.querySelectorAll('.intel-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+      
+      if (tab === 'alerts') loadSmartAlerts();
+      else if (tab === 'forecast') loadForecastPage();
+      else if (tab === 'analytics') loadAnalyticsTab();
+      else if (tab === 'mobile') checkMobileInstall();
+    }
+
+    function switchAnalyticsTab(tab) {
+      currentAnalyticsTab = tab;
+      document.querySelectorAll('#panel-analytics .intel-tab').forEach(b => b.classList.toggle('active', b.onclick.toString().includes(`'${tab}'`)));
+      document.querySelectorAll('#panel-analytics .intel-panel').forEach(p => p.classList.toggle('active', p.id === `an-panel-${tab}`));
+      loadAnalyticsTab();
+    }
+
+    // VOICE COMMANDS
+    function initVoice() {
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        document.getElementById('voice-btn').style.display = 'none';
+        document.getElementById('voice-status').textContent = t('error') + ': Speech recognition not supported';
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        document.getElementById('voice-btn').classList.add('listening');
+        document.getElementById('voice-icon').textContent = '⏺';
+        document.getElementById('voice-status').textContent = t('listening');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .map(r => r[0].transcript)
+          .join('');
+        document.getElementById('voice-transcript').textContent = transcript;
+      };
+
+      recognition.onend = () => {
+        document.getElementById('voice-btn').classList.remove('listening');
+        document.getElementById('voice-icon').textContent = '🎤';
+        document.getElementById('voice-status').textContent = t('sayCommand');
+      };
+
+      recognition.onerror = (event) => {
+        document.getElementById('voice-transcript').textContent = t('error') + ': ' + event.error;
+        document.getElementById('voice-btn').classList.remove('listening');
+        document.getElementById('voice-icon').textContent = '🎤';
+      };
+    }
+
+    function toggleVoice() {
+      if (!recognition) return;
+      if (document.getElementById('voice-btn').classList.contains('listening')) {
+        recognition.stop();
+      } else {
+        document.getElementById('voice-transcript').textContent = '';
+        recognition.start();
+      }
+    }
+
+    async function processVoiceCommand() {
+      const transcript = document.getElementById('voice-transcript').textContent.trim();
+      if (!transcript) return;
+
+      const result = await apiFetch('/intelligence/voice', {
+        method: 'POST',
+        body: JSON.stringify({ text: transcript })
+      });
+
+      if (result?.ok) {
+        document.getElementById('voice-transcript').textContent += '\n\n→ ' + (result.data.response || 'Done');
+      }
+    }
+
+    // SMART ALERTS
+    async function loadSmartAlerts() {
+      const result = await apiFetch('/intelligence/alerts/stock-health');
+      if (result?.ok) {
+        const data = result.data;
+        document.getElementById('stat-critical').textContent = data.critical || 0;
+        document.getElementById('stat-high').textContent = data.high || 0;
+        document.getElementById('stat-medium').textContent = data.medium || 0;
+        document.getElementById('stat-low').textContent = data.low || 0;
+        document.getElementById('stat-healthy').textContent = data.healthy || 0;
+        document.getElementById('stat-total-value').textContent = formatMoney(data.totalValue || 0);
+
+        const alertsContainer = document.getElementById('alerts-list');
+        if (data.alerts && data.alerts.length > 0) {
+          alertsContainer.innerHTML = data.alerts.map(a => `
+            <div class="alert-item">
+              <div class="alert-header">
+                <span class="alert-title">${a.itemName} (${a.size})</span>
+                <span class="badge badge-${a.urgency}" data-i18n="${a.urgency}">${t(a.urgency)}</span>
+              </div>
+              <div class="alert-details">${a.message}</div>
+              <div class="alert-details">Stock: ${a.currentStock} | Velocity: ${a.velocity}/day | Projected: ${a.projectedDays || 'N/A'} days</div>
+            </div>
+          `).join('');
+        } else {
+          alertsContainer.innerHTML = `<div class="empty-state"><p data-i18n="noAlerts">No velocity alerts - all items healthy</p></div>`;
+        }
+
+        // Reorder recommendations
+        const reorderResult = await apiFetch('/intelligence/reorder-recommendations');
+        if (reorderResult?.ok) {
+          const tbody = document.getElementById('reorder-body');
+          if (reorderResult.data.recommendations.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><p data-i18n="noReorder">No reorder recommendations at current threshold</p></div></td></tr>`;
+          } else {
+            tbody.innerHTML = reorderResult.data.recommendations.map(r => `
+              <tr>
+                <td><strong>${r.name}</strong></td>
+                <td>${r.size || '—'}</td>
+                <td class="mono ${r.currentStock <= r.reorderPoint ? 'text-danger' : ''}">${r.currentStock}</td>
+                <td class="mono">${r.reorderPoint}</td>
+                <td class="mono">${r.safetyStock}</td>
+                <td class="mono text-warning">${r.suggestedQty}</td>
+                <td><span class="badge badge-${r.urgency}" data-i18n="${r.urgency}">${t(r.urgency)}</span></td>
+                <td class="mono text-danger">${formatMoney(r.estimatedCost)}</td>
+              </tr>
+            `).join('');
+          }
+        }
+      }
+    }
+
+    // FORECASTING
+    function loadForecastPage() {
+      // Page loaded, wait for user to run forecast
+    }
+
+    async function runForecast() {
+      const itemName = document.getElementById('fc-item-name').value.trim();
+      const size = document.getElementById('fc-item-size').value.trim();
+      const method = document.getElementById('fc-method').value;
+      const daysAhead = parseInt(document.getElementById('fc-days').value) || 30;
+      const seasonality = document.getElementById('fc-seasonality').checked;
+
+      if (!itemName || !size) {
+        showAlert('alert', t('error') + ': ' + t('itemName') + ', ' + t('size') + ' required', 'danger');
+        return;
+      }
+
+      const result = await apiFetch(`/intelligence/forecast/${encodeURIComponent(itemName)}/${encodeURIComponent(size)}?daysAhead=${daysAhead}&method=${method}&seasonality=${seasonality}`);
+      
+      if (result?.ok) {
+        const data = result.data;
+        document.getElementById('fc-avg-daily').textContent = data.summary.avgDailyDemand.toFixed(1) + '/day';
+        document.getElementById('fc-total').textContent = data.summary.totalForecastDemand;
+        document.getElementById('fc-peak').textContent = data.summary.peakDay;
+        document.getElementById('fc-confidence').textContent = data.summary.confidence;
+
+        const tbody = document.getElementById('fc-table');
+        const allData = [...data.historical, ...data.forecast];
+        tbody.innerHTML = allData.map(d => `
+          <tr>
+            <td class="mono">${d.date}</td>
+            <td class="mono">${d.quantity}</td>
+            <td class="mono">${formatMoney(d.revenue || 0)}</td>
+            <td>${d.method || 'actual'}</td>
+            <td>${d.confidence ? (d.confidence * 100).toFixed(0) + '%' : '—'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // ANALYTICS
+    async function loadAnalyticsTab() {
+      const periodDays = document.getElementById('an-period').value;
+      const groupBy = document.getElementById('an-group').value;
+
+      if (currentAnalyticsTab === 'cohort') {
+        const result = await apiFetch(`/intelligence/analytics/cohort?period=month&metric=revenue`);
+        if (result?.ok) renderCohort(result.data);
+      } else if (currentAnalyticsTab === 'abc') {
+        const result = await apiFetch(`/intelligence/analytics/abc?periodDays=${periodDays}`);
+        if (result?.ok) renderABC(result.data);
+      } else if (currentAnalyticsTab === 'margin') {
+        const result = await apiFetch(`/intelligence/analytics/margin?periodDays=${periodDays}`);
+        if (result?.ok) renderMargin(result.data);
+      } else if (currentAnalyticsTab === 'customers') {
+        const result = await apiFetch(`/intelligence/analytics/customers?periodDays=${periodDays}`);
+        if (result?.ok) renderCustomers(result.data);
+      } else if (currentAnalyticsTab === 'trends') {
+        const result = await apiFetch(`/intelligence/analytics/trends?periodDays=${periodDays}&groupBy=${groupBy}`);
+        if (result?.ok) renderTrends(result.data);
+      } else if (currentAnalyticsTab === 'top') {
+        const result = await apiFetch(`/intelligence/analytics/top-products?periodDays=${periodDays}&limit=20`);
+        if (result?.ok) renderTopProducts(result.data);
+      } else if (currentAnalyticsTab === 'staff') {
+        const result = await apiFetch(`/intelligence/analytics/staff?periodDays=${periodDays}`);
+        if (result?.ok) renderStaff(result.data);
+      }
+    }
+
+    function renderCohort(data) {
+      const tbody = document.getElementById('cohort-body');
+      if (!data.matrix) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><p>No cohort data</p></div></td></tr>`;
+        return;
+      }
+
+      const cohorts = Object.keys(data.matrix).sort();
+      const periods = Object.keys(data.matrix[cohorts[0]] || {}).sort();
+      
+      tbody.innerHTML = cohorts.map(cohort => 
+        periods.map(period => {
+          const value = data.matrix[cohort][period] || 0;
+          const retention = data.retention[cohort]?.find(r => r.period === period)?.retentionRate || 0;
+          return `<tr><td>${cohort}</td><td>${period}</td><td class="mono">${formatMoney(value)}</td><td>${data.retention[cohort]?.find(r => r.period === period)?.value || 0}</td><td>${(retention * 100).toFixed(1)}%</td></tr>`;
+        }).join('')
+      ).join('');
+    }
+
+    function renderABC(data) {
+      document.getElementById('abc-a').textContent = data.summary.A;
+      document.getElementById('abc-b').textContent = data.summary.B;
+      document.getElementById('abc-c').textContent = data.summary.C;
+      document.getElementById('abc-total').textContent = data.summary.totalItems;
+
+      const tbody = document.getElementById('abc-body');
+      tbody.innerHTML = data.items.slice(0, 50).map(item => `
+        <tr>
+          <td class="mono">${item.rank}</td>
+          <td><strong>${item.name}</strong></td>
+          <td>${item.size || '—'}</td>
+          <td class="mono">${formatMoney(item.totalRevenue)}</td>
+          <td class="mono">${item.totalQuantity}</td>
+          <td class="mono">${item.revenueContribution}%</td>
+          <td class="mono">${item.cumulativeRevenuePct}%</td>
+          <td><span class="badge badge-${item.category.toLowerCase()}">${item.category}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMargin(data) {
+      document.getElementById('mr-revenue').textContent = formatMoney(data.overall.totalRevenue);
+      document.getElementById('mr-profit').textContent = formatMoney(data.overall.totalProfit);
+      document.getElementById('mr-margin').textContent = data.overall.marginPct + '%';
+      document.getElementById('mr-markup').textContent = data.overall.markupPct + '%';
+
+      const tbody = document.getElementById('margin-body');
+      tbody.innerHTML = data.items.slice(0, 50).map(item => `
+        <tr>
+          <td><strong>${item.name}</strong></td>
+          <td>${item.size || '—'}</td>
+          <td class="mono">${formatMoney(item.totalRevenue)}</td>
+          <td class="mono ${item.grossProfit >= 0 ? 'text-success' : 'text-danger'}">${formatMoney(item.grossProfit)}</td>
+          <td class="mono">${item.marginPct}%</td>
+          <td class="mono">${item.markupPct}%</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCustomers(data) {
+      document.getElementById('cust-total').textContent = data.summary.totalCustomers;
+      document.getElementById('cust-champions').textContent = data.segments.champions;
+      document.getElementById('cust-loyal').textContent = data.segments.loyal;
+      document.getElementById('cust-risk').textContent = data.segments.atRisk;
+      document.getElementById('cust-lost').textContent = data.segments.lost;
+      document.getElementById('cust-new').textContent = data.segments.new;
+
+      const tbody = document.getElementById('cust-body');
+      tbody.innerHTML = data.topCustomers.map(c => `
+        <tr>
+          <td><strong>${c.name}</strong><br><small class="mono" style="color:var(--text-muted)">${c.phone}</small></td>
+          <td><span class="badge badge-${c.type === 'wholesale' ? 'badge-wholesale' : 'badge-retail'}">${t(c.type === 'wholesale' ? 'typeWholesale' : 'typeRetail')}</span></td>
+          <td class="mono text-danger">${formatMoney(c.totalRevenue)}</td>
+          <td class="mono">${c.orderCount}</td>
+          <td class="mono">${formatMoney(c.avgOrderValue)}</td>
+          <td class="mono">${Math.round(c.daysSinceLastOrder)} days</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTrends(data) {
+      const tbody = document.getElementById('trends-body');
+      tbody.innerHTML = data.trends.map(t => `
+        <tr>
+          <td><strong>${t.period}</strong></td>
+          <td class="mono positive">${formatMoney(t.revenue)}</td>
+          <td class="mono">${t.orders}</td>
+          <td class="mono">${t.items}</td>
+          <td class="mono positive">${formatMoney(t.cashRevenue)}</td>
+          <td class="mono warning">${formatMoney(t.creditRevenue)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTopProducts(data) {
+      const tbody = document.getElementById('top-body');
+      tbody.innerHTML = data.products.map((p, i) => `
+        <tr>
+          <td class="mono">${i + 1}</td>
+          <td><strong>${p.name}</strong></td>
+          <td>${p.size || '—'}</td>
+          <td class="mono">${formatMoney(p.totalRevenue)}</td>
+          <td class="mono">${p.totalQuantity}</td>
+          <td class="mono">${p.orderCount}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderStaff(data) {
+      const tbody = document.getElementById('staff-body');
+      tbody.innerHTML = data.performance.map(p => `
+        <tr>
+          <td><strong>${p.name}</strong></td>
+          <td><span class="badge badge-${p.role}">${p.role}</span></td>
+          <td class="mono">${p.invoices}</td>
+          <td class="mono positive">${formatMoney(p.revenue)}</td>
+          <td class="mono">${p.items}</td>
+          <td class="mono">${formatMoney(p.avgInvoiceValue)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadAnalyticsTab() {
+      await loadAnalyticsTab();
+    }
+
+    // MOBILE APP
+    let deferredPrompt;
+    
+    function checkMobileInstall() {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('mobile-install-prompt').classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        document.getElementById('mobile-install-prompt').classList.add('hidden');
+        document.getElementById('install-btn').style.display = 'none';
+      });
+    }
+
+    async function installApp() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          deferredPrompt = null;
+          document.getElementById('mobile-install-prompt').classList.add('hidden');
+          document.getElementById('install-btn').style.display = 'none';
+        }
+      } else {
+        showAlert('alert', 'App already installed or not supported', 'success');
+      }
+    }
+
+    function dismissInstallPrompt() {
+      document.getElementById('mobile-install-prompt').classList.add('hidden');
+    }
+
+    async function refreshAll() {
+      showAlert('alert', t('loading') + '...', 'success');
+      await loadSmartAlerts();
+      await loadAnalyticsTab();
+      showAlert('alert', t('success') + ': ' + t('refresh'), 'success');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+      initVoice();
+      checkMobileInstall();
+      loadSmartAlerts();
+      loadAnalyticsTab();
+    });
+
+    // Process voice command on Enter in transcript
+    document.getElementById('voice-transcript').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        processVoiceCommand();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
 const reminders = require('./services/reminders');
+const smartAlerts = require('./services/smartAlerts');
 
 const app = express();
 
@@ -29,9 +30,11 @@ app.use('/api/transfers', require('./routes/stockTransferRoutes'));
 app.use('/api/suppliers', require('./routes/supplierRoutes'));
 app.use('/api/purchase-orders', require('./routes/purchaseOrderRoutes'));
 app.use('/api/africastalking', require('./routes/africastalkingRoutes'));
+app.use('/api/intelligence', require('./routes/intelligenceRoutes'));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   reminders.start();
+  smartAlerts.start();
 });

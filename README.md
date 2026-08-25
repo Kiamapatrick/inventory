@@ -142,12 +142,12 @@ PORT=5000
 - Reorder suggestions based on low stock thresholds
 - Digital receipt delivery via WhatsApp, SMS, Email
 
-### Phase 4 — Intelligence (Future)
-- Kiswahili voice commands
+### Phase 4 — Intelligence (In Progress)
+- Voice commands (English first, Kiswahili planned)
 - Smart stock alerts with velocity-based thresholds
-- Demand forecasting for reorder points
+- Demand forecasting (simple moving average)
 - Advanced analytics (cohort, ABC analysis, margins)
-- Mobile app wrapper
+- Mobile app wrapper (Capacitor/Ionic)
 
 ### Technical Debt (Ongoing)
 - Unit, integration, and end-to-end testing
