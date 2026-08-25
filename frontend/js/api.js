@@ -142,3 +142,119 @@ function checkOnlineStatus() {
   window.addEventListener('offline', updateStatus);
   updateStatus();
 }
+
+// Customer API
+async function createCustomer(data) {
+  return apiFetch('/customers', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getCustomers(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/customers?${query}`);
+}
+
+async function getCustomer(id) {
+  return apiFetch(`/customers/${id}`);
+}
+
+async function getCustomerStatement(id, params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/customers/${id}/statement?${query}`);
+}
+
+async function getCustomerBalance(id) {
+  return apiFetch(`/customers/${id}/balance`);
+}
+
+async function updateCustomer(id, data) {
+  return apiFetch(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+
+// Credit API
+async function recordCreditSale(data) {
+  return apiFetch('/credit/sale', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function recordPayment(data) {
+  return apiFetch('/credit/payment', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function recordAdjustment(data) {
+  return apiFetch('/credit/adjustment', { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function getCreditTransactions(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/credit/transactions?${query}`);
+}
+
+async function triggerReminder(data) {
+  return apiFetch('/credit/reminder/trigger', { method: 'POST', body: JSON.stringify(data) });
+}
+
+// Invoice API
+async function getInvoices(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/invoices?${query}`);
+}
+
+async function getInvoice(id) {
+  return apiFetch(`/invoices/${id}`);
+}
+
+async function retryTimsSubmission(id) {
+  return apiFetch(`/invoices/${id}/retry-tims`, { method: 'POST' });
+}
+
+async function cancelInvoice(id, reason) {
+  return apiFetch(`/invoices/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+// TIMS API
+async function getTimsStatus() {
+  return apiFetch('/tims/status');
+}
+
+async function pairTimsDevice() {
+  return apiFetch('/tims/pair', { method: 'POST' });
+}
+
+async function submitInvoiceToTims(id) {
+  return apiFetch(`/tims/invoice/${id}/submit`, { method: 'POST' });
+}
+
+async function getZReport(date) {
+  return apiFetch(`/tims/z-report?date=${date}`);
+}
+
+async function getFailedTimsSubmissions() {
+  return apiFetch('/tims/failed');
+}
+
+async function retryFailedTimsSubmission(id) {
+  return apiFetch(`/tims/retry/${id}`, { method: 'POST' });
+}
+
+// Reports API
+async function getZReportData(date) {
+  return apiFetch(`/reports/z-report?date=${date}`);
+}
+
+async function getVatReturn(month) {
+  return apiFetch(`/reports/vat-return?month=${month}`);
+}
+
+async function getTimsAudit(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/reports/tims-audit?${query}`);
+}
+
+async function getReceivables(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/reports/receivables?${query}`);
+}
+
+async function getSalesSummary(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return apiFetch(`/reports/sales-summary?${query}`);
+}

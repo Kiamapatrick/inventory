@@ -179,20 +179,38 @@
                   <input type="radio" name="paymentMethod" value="paystack" onchange="togglePaymentFields()">
                   <span data-i18n="paystack">Paystack (M-Pesa/Card)</span>
                 </label>
+                <label>
+                  <input type="radio" name="paymentMethod" value="credit" onchange="togglePaymentFields()">
+                  <span data-i18n="creditSale">Credit (Account)</span>
+                </label>
               </div>
 
               <div class="customer-fields" id="customer-fields">
                 <div class="form-group">
-                  <label data-i18n="customerName">Customer Name</label>
+                  <label data-i18n="selectCustomer">Customer</label>
+                  <select id="sale-customer" onchange="onCustomerSelect()">
+                    <option value="" data-i18n="selectCustomer">Select existing customer</option>
+                  </select>
+                  <small style="color: var(--text-muted);" id="customer-info"></small>
+                </div>
+                <div class="form-group" id="new-customer-fields" style="display: none;">
+                  <label data-i18n="customerName">New Customer Name</label>
                   <input type="text" id="customer-name" placeholder="Customer name" data-i18n-placeholder="customerName">
                 </div>
-                <div class="form-group">
-                  <label data-i18n="customerPhone">Customer Phone</label>
+                <div class="form-group" id="new-customer-phone" style="display: none;">
+                  <label data-i18n="customerPhone">Phone</label>
                   <input type="tel" id="customer-phone" placeholder="+2547XXXXXXXX" data-i18n-placeholder="customerPhone">
                 </div>
-                <div class="form-group">
-                  <label data-i18n="customerEmail">Customer Email</label>
+                <div class="form-group" id="new-customer-email" style="display: none;">
+                  <label data-i18n="customerEmail">Email</label>
                   <input type="email" id="customer-email" placeholder="customer@example.com" data-i18n-placeholder="customerEmail">
+                </div>
+                <div class="form-group" id="new-customer-type" style="display: none;">
+                  <label data-i18n="customerType">Type</label>
+                  <select id="customer-type">
+                    <option value="retail" data-i18n="typeRetail">Retail</option>
+                    <option value="wholesale" data-i18n="typeWholesale">Wholesale</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -294,14 +312,82 @@
     function togglePaymentFields() {
       const method = document.querySelector('input[name="paymentMethod"]:checked').value;
       const customerFields = document.getElementById('customer-fields');
+      const newCustomerFields = document.getElementById('new-customer-fields');
+      const newCustomerPhone = document.getElementById('new-customer-phone');
+      const newCustomerEmail = document.getElementById('new-customer-email');
+      const newCustomerType = document.getElementById('new-customer-type');
       const saleBtn = document.getElementById('sale-btn');
 
       if (method === 'paystack') {
         customerFields.classList.add('show');
+        newCustomerFields.style.display = 'block';
+        newCustomerPhone.style.display = 'block';
+        newCustomerEmail.style.display = 'block';
+        newCustomerType.style.display = 'block';
         saleBtn.textContent = t('processSale');
+        loadCustomersForSale();
+      } else if (method === 'credit') {
+        customerFields.classList.add('show');
+        newCustomerFields.style.display = 'block';
+        newCustomerPhone.style.display = 'block';
+        newCustomerEmail.style.display = 'block';
+        newCustomerType.style.display = 'block';
+        saleBtn.textContent = t('recordCreditSale');
+        loadCustomersForSale();
       } else {
         customerFields.classList.remove('show');
+        newCustomerFields.style.display = 'none';
+        newCustomerPhone.style.display = 'none';
+        newCustomerEmail.style.display = 'none';
+        newCustomerType.style.display = 'none';
         saleBtn.textContent = t('confirmSale');
+      }
+    }
+
+    async function loadCustomersForSale() {
+      const result = await apiFetch('/customers?status=active&limit=100');
+      const select = document.getElementById('sale-customer');
+      if (result?.ok) {
+        select.innerHTML = '<option value="" data-i18n="selectCustomer">Select existing customer</option>' +
+          result.data.map(c => `
+            <option value="${c._id}" data-balance="${c.balance}" data-limit="${c.creditLimit}" data-terms="${c.paymentTerms}" data-type="${c.type}">
+              ${c.name} (${c.phone}) - ${t(c.type === 'wholesale' ? 'typeWholesale' : 'typeRetail')} - Bal: ${formatMoney(c.balance)} / ${formatMoney(c.creditLimit)}
+            </option>
+          `).join('');
+      }
+    }
+
+    function onCustomerSelect() {
+      const select = document.getElementById('sale-customer');
+      const option = select.options[select.selectedIndex];
+      const infoEl = document.getElementById('customer-info');
+      const newFields = document.getElementById('new-customer-fields');
+      const newPhone = document.getElementById('new-customer-phone');
+      const newEmail = document.getElementById('new-customer-email');
+      const newType = document.getElementById('new-customer-type');
+
+      if (select.value) {
+        const balance = parseFloat(option.dataset.balance) || 0;
+        const limit = parseFloat(option.dataset.limit) || 0;
+        const terms = option.dataset.terms || 30;
+        const type = option.dataset.type || 'retail';
+        
+        infoEl.textContent = `${t('customerBalance')}: ${formatMoney(balance)} | ${t('availableCredit')}: ${formatMoney(Math.max(0, limit - balance))} | ${t('paymentTerms')}: ${terms} days | ${t(type === 'wholesale' ? 'typeWholesale' : 'typeRetail')}`;
+        
+        newFields.style.display = 'none';
+        newPhone.style.display = 'none';
+        newEmail.style.display = 'none';
+        newType.style.display = 'none';
+        
+        document.getElementById('customer-name').value = '';
+        document.getElementById('customer-phone').value = '';
+        document.getElementById('customer-email').value = '';
+      } else {
+        infoEl.textContent = '';
+        newFields.style.display = 'block';
+        newPhone.style.display = 'block';
+        newEmail.style.display = 'block';
+        newType.style.display = 'block';
       }
     }
 
@@ -313,13 +399,26 @@
 
       if (!name || !size || !quantity) return;
 
-      const customerDetails = {};
+      let customerDetails = {};
+
       if (paymentMethod === 'paystack') {
-        customerDetails.customer = {
-          name: document.getElementById('customer-name').value.trim(),
-          phone: document.getElementById('customer-phone').value.trim(),
-          email: document.getElementById('customer-email').value.trim()
-        };
+        const customerId = document.getElementById('sale-customer').value;
+        if (customerId) {
+          customerDetails.customerId = customerId;
+        } else {
+          customerDetails.customer = {
+            name: document.getElementById('customer-name').value.trim(),
+            phone: document.getElementById('customer-phone').value.trim(),
+            email: document.getElementById('customer-email').value.trim()
+          };
+        }
+      } else if (paymentMethod === 'credit') {
+        const customerId = document.getElementById('sale-customer').value;
+        if (!customerId) {
+          showAlert('alert', t('error') + ': ' + t('selectCustomer'), 'danger');
+          return;
+        }
+        customerDetails.customerId = customerId;
       }
 
       const result = await apiFetch('/sales', {
@@ -333,6 +432,18 @@
         if (result.data.requiresPayment) {
           showAlert('alert', t('paymentPending'), 'success');
           window.location.href = `payment-success.html?reference=${result.data.payment.reference}`;
+        } else if (result.data.invoice) {
+          showAlert('alert', t('success') + ': Credit sale recorded. Invoice: ' + result.data.invoice.invoiceNumber, 'success');
+          document.getElementById('sale-name').value = '';
+          document.getElementById('sale-size').value = '';
+          document.getElementById('sale-qty').value = '1';
+          document.getElementById('avail-display').classList.remove('show');
+          document.getElementById('sale-confirm').classList.remove('show');
+          document.getElementById('sale-btn').disabled = true;
+          currentAvailable = 0;
+          document.getElementById('sale-customer').value = '';
+          document.getElementById('customer-info').textContent = '';
+          loadSalesHistory();
         } else {
           showAlert('alert', t('success') + ': ' + result.data.msg, 'success');
           document.getElementById('sale-name').value = '';

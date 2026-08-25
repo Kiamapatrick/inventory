@@ -116,18 +116,21 @@ PORT=5000
 - Dashboard with real-time statistics
 - KES currency support
 
-### Phase 1 — Foundation (In Progress)
+### Phase 1 — Foundation (Complete)
 - Paystack integration for payments (M-Pesa, Card, Bank Transfer)
 - Offline-first PWA with service worker and IndexedDB
 - Kiswahili and English language support (i18n)
 - WhatsApp Business API for notifications and receipts
 - Payment webhook handling and reconciliation
 
-### Phase 2 — Compliance and Credit (Planned)
-- KRA TIMS integration for VAT-compliant invoices
-- Credit accounts and customer ledger
-- Automated payment reminders via SMS and WhatsApp
-- KRA reports (Z-report, VAT return)
+### Phase 2 — Compliance and Credit (In Progress)
+- Customer management (wholesale/retail, credit limits, payment terms)
+- Credit sales with KRA TIMS-compliant invoices
+- KRA TIMS integration (mock mode for testing)
+- Automated payment reminders via WhatsApp
+- Z-Reports and VAT Returns
+- Receivables aging reports
+- TIMS audit log
 
 ### Phase 3 — Scale and Channels (Planned)
 - Multi-location and agent management

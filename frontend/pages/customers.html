@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Customers</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .page-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      max-width: 180px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .customer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-wholesale { background: rgba(14, 165, 233, 0.15); color: var(--accent2); }
+    .badge-retail { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-active { background: rgba(71, 255, 160, 0.15); color: var(--success); }
+    .badge-blocked { background: rgba(255, 59, 59, 0.15); color: var(--danger); }
+    .badge-suspended { background: rgba(255, 107, 53, 0.15); color: var(--accent2); }
+    .balance-positive { color: var(--danger); font-weight: 600; }
+    .balance-zero { color: var(--text-muted); }
+    .credit-bar {
+      height: 6px;
+      background: var(--bg);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .credit-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s;
+    }
+    .credit-fill.ok { background: var(--success); }
+    .credit-fill.warn { background: var(--warning); }
+    .credit-fill.danger { background: var(--danger); }
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 500px) { .form-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="customers.html" data-i18n="customers" class="active">Customers</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header-actions">
+        <div>
+          <div class="page-title" data-i18n="customers">Customers</div>
+          <div class="page-sub" data-i18n="customerSub">Manage customer accounts, credit limits & statements</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()" data-i18n="addCustomer">+ Add Customer</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <input type="text" id="filter-search" placeholder="Search name, phone, email..." oninput="filterCustomers()" data-i18n-placeholder="search">
+        <select id="filter-type" onchange="filterCustomers()">
+          <option value="" data-i18n="all">All Types</option>
+          <option value="wholesale" data-i18n="typeWholesale">Wholesale</option>
+          <option value="retail" data-i18n="typeRetail">Retail</option>
+        </select>
+        <select id="filter-status" onchange="filterCustomers()">
+          <option value="" data-i18n="all">All Status</option>
+          <option value="active" data-i18n="statusActive">Active</option>
+          <option value="blocked" data-i18n="statusBlocked">Blocked</option>
+          <option value="suspended" data-i18n="statusSuspended">Suspended</option>
+        </select>
+        <button class="btn btn-secondary" onclick="loadCustomers()" style="margin-left: auto;" data-i18n="refresh">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="customerName">Name</th>
+              <th data-i18n="customerPhone">Phone</th>
+              <th data-i18n="customerType">Type</th>
+              <th data-i18n="creditLimit">Credit Limit</th>
+              <th data-i18n="customerBalance">Balance</th>
+              <th data-i18n="availableCredit">Available</th>
+              <th data-i18n="customerStatus">Status</th>
+              <th data-i18n="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="customers-body">
+            <tr><td colspan="8"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="pagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;"></div>
+    </div>
+  </div>
+
+  <!-- ADD CUSTOMER MODAL -->
+  <div class="modal-overlay" id="customer-modal">
+    <div class="modal">
+      <div class="modal-title" id="modal-title" data-i18n="addCustomer">Add Customer</div>
+      <div id="modal-alert" class="alert"></div>
+      <form id="customer-form" onsubmit="return saveCustomer(event)">
+        <div class="form-stack" style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="form-group">
+            <label data-i18n="customerName">Name *</label>
+            <input type="text" id="cust-name" required data-i18n-placeholder="customerName">
+          </div>
+          <div class="form-group">
+            <label data-i18n="customerPhone">Phone *</label>
+            <input type="tel" id="cust-phone" required placeholder="+2547XXXXXXXX" data-i18n-placeholder="customerPhone">
+          </div>
+          <div class="form-group">
+            <label data-i18n="customerEmail">Email</label>
+            <input type="email" id="cust-email" placeholder="customer@example.com" data-i18n-placeholder="customerEmail">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="customerType">Type</label>
+              <select id="cust-type">
+                <option value="retail" data-i18n="typeRetail">Retail</option>
+                <option value="wholesale" data-i18n="typeWholesale">Wholesale</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="customerStatus">Status</label>
+              <select id="cust-status">
+                <option value="active" data-i18n="statusActive">Active</option>
+                <option value="blocked" data-i18n="statusBlocked">Blocked</option>
+                <option value="suspended" data-i18n="statusSuspended">Suspended</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="kraPin">KRA PIN</label>
+              <input type="text" id="cust-kra" placeholder="A001234567X" data-i18n-placeholder="kraPin">
+            </div>
+            <div class="form-group">
+              <label data-i18n="businessName">Business Name</label>
+              <input type="text" id="cust-business" placeholder="Business name" data-i18n-placeholder="businessName">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label data-i18n="creditLimit">Credit Limit (KES)</label>
+              <input type="number" id="cust-credit-limit" value="50000" min="0" data-i18n-placeholder="creditLimit">
+            </div>
+            <div class="form-group">
+              <label data-i18n="paymentTerms">Payment Terms (days)</label>
+              <input type="number" id="cust-terms" value="30" min="1" max="365" data-i18n-placeholder="paymentTerms">
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="address">Address</label>
+            <textarea id="cust-address" rows="2" data-i18n-placeholder="address"></textarea>
+          </div>
+          <div class="form-group">
+            <label data-i18n="notes">Notes</label>
+            <textarea id="cust-notes" rows="2" data-i18n-placeholder="notes"></textarea>
+          </div>
+          <div style="display: flex; gap: 12px; margin-top: 8px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;" data-i18n="save">Save</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let allCustomers = [];
+    let currentPage = 1;
+    const pageSize = 20;
+    let editingId = null;
+
+    async function loadCustomers() {
+      const result = await apiFetch('/customers?limit=200');
+      if (result?.ok) {
+        allCustomers = result.data;
+        filterCustomers();
+      } else {
+        showAlert('alert', t('error'), 'danger');
+      }
+    }
+
+    function filterCustomers() {
+      const search = document.getElementById('filter-search').value.toLowerCase();
+      const type = document.getElementById('filter-type').value;
+      const status = document.getElementById('filter-status').value;
+
+      let filtered = allCustomers.filter(c => {
+        const matchesSearch = c.name.toLowerCase().includes(search) ||
+                             c.phone.includes(search) ||
+                             (c.email || '').toLowerCase().includes(search);
+        const matchesType = !type || c.type === type;
+        const matchesStatus = !status || c.status === status;
+        return matchesSearch && matchesType && matchesStatus;
+      });
+
+      currentPage = 1;
+      renderCustomers(filtered);
+      renderPagination(filtered.length);
+    }
+
+    function getStatusBadgeClass(status) {
+      return `badge-${status}`;
+    }
+
+    function getTypeBadgeClass(type) {
+      return `badge-${type}`;
+    }
+
+    function getBalanceClass(customer) {
+      if (customer.balance <= 0) return 'balance-zero';
+      if (customer.isOverLimit) return 'balance-positive';
+      return customer.balance > customer.creditLimit * 0.8 ? 'balance-positive' : '';
+    }
+
+    function getCreditFillClass(customer) {
+      if (customer.creditLimit === 0) return 'credit-fill ok';
+      const pct = customer.balance / customer.creditLimit;
+      if (pct >= 1) return 'credit-fill danger';
+      if (pct >= 0.8) return 'credit-fill warn';
+      return 'credit-fill ok';
+    }
+
+    function renderCustomers(customers) {
+      const tbody = document.getElementById('customers-body');
+      const start = (currentPage - 1) * pageSize;
+      const pageCustomers = customers.slice(start, start + pageSize);
+
+      if (!pageCustomers.length) {
+        tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">👥</div><p data-i18n="noCustomers">No customers found</p></div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageCustomers.map(c => `
+        <tr>
+          <td>
+            <strong>${c.name}</strong>
+            ${c.businessName ? `<br><small style="color:var(--text-muted)">${c.businessName}</small>` : ''}
+          </td>
+          <td class="mono" style="font-size:12px;">${c.phone}</td>
+          <td><span class="customer-badge ${getTypeBadgeClass(c.type)}" data-i18n="${c.type === 'wholesale' ? 'typeWholesale' : 'typeRetail'}">${t(c.type === 'wholesale' ? 'typeWholesale' : 'typeRetail')}</span></td>
+          <td class="mono">${formatMoney(c.creditLimit)}</td>
+          <td class="mono ${getBalanceClass(c)}">${formatMoney(c.balance)}</td>
+          <td class="mono">${formatMoney(c.availableCredit)}</td>
+          <td><span class="customer-badge ${getStatusBadgeClass(c.status)}" data-i18n="${c.status === 'active' ? 'statusActive' : c.status === 'blocked' ? 'statusBlocked' : 'statusSuspended'}">${t(c.status === 'active' ? 'statusActive' : c.status === 'blocked' ? 'statusBlocked' : 'statusSuspended')}</span></td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-secondary" onclick="viewCustomer('${c._id}')" data-i18n="view" title="${t('view')}">👁</button>
+              <button class="btn btn-sm btn-secondary" onclick="openModal('${c._id}')" data-i18n="edit" title="${t('edit')}">✎</button>
+            </div>
+            <div class="credit-bar" style="margin-top: 6px;">
+              <div class="${getCreditFillClass(c)}" style="width: ${Math.min(100, c.creditLimit > 0 ? (c.balance / c.creditLimit * 100) : 0)}%"></div>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPagination(total) {
+      const pages = Math.ceil(total / pageSize);
+      const container = document.getElementById('pagination');
+      if (pages <= 1) { container.innerHTML = ''; return; }
+      
+      let html = '';
+      if (currentPage > 1) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+      for (let i = 1; i <= pages; i++) {
+        if (i === 1 || i === pages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-secondary'}" onclick="goPage(${i})">${i}</button>`;
+        } else if (i === currentPage - 2 || i === currentPage + 2) {
+          html += `<span style="padding: 0 8px; color: var(--text-muted);">...</span>`;
+        }
+      }
+      if (currentPage < pages) html += `<button class="btn btn-sm btn-secondary" onclick="goPage(${currentPage + 1})">Next →</button>`;
+      container.innerHTML = html;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      filterCustomers();
+    }
+
+    function openModal(id = null) {
+      editingId = id;
+      const modal = document.getElementById('customer-modal');
+      const form = document.getElementById('customer-form');
+      const title = document.getElementById('modal-title');
+      
+      form.reset();
+      document.getElementById('cust-credit-limit').value = '50000';
+      document.getElementById('cust-terms').value = '30';
+      document.getElementById('modal-alert').className = 'alert';
+      
+      if (id) {
+        title.textContent = t('edit');
+        title.dataset.i18n = 'edit';
+        loadCustomerForEdit(id);
+      } else {
+        title.textContent = t('addCustomer');
+        title.dataset.i18n = 'addCustomer';
+      }
+      modal.classList.add('show');
+    }
+
+    async function loadCustomerForEdit(id) {
+      const result = await apiFetch(`/customers/${id}`);
+      if (result?.ok) {
+        const c = result.data;
+        document.getElementById('cust-name').value = c.name;
+        document.getElementById('cust-phone').value = c.phone;
+        document.getElementById('cust-email').value = c.email || '';
+        document.getElementById('cust-type').value = c.type;
+        document.getElementById('cust-status').value = c.status;
+        document.getElementById('cust-kra').value = c.kraPin || '';
+        document.getElementById('cust-business').value = c.businessName || '';
+        document.getElementById('cust-credit-limit').value = c.creditLimit;
+        document.getElementById('cust-terms').value = c.paymentTerms;
+        document.getElementById('cust-address').value = c.address || '';
+        document.getElementById('cust-notes').value = c.notes || '';
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('customer-modal').classList.remove('show');
+      editingId = null;
+    }
+
+    async function saveCustomer(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('modal-alert');
+      alertEl.className = 'alert';
+
+      const data = {
+        name: document.getElementById('cust-name').value.trim(),
+        phone: document.getElementById('cust-phone').value.trim(),
+        email: document.getElementById('cust-email').value.trim() || undefined,
+        type: document.getElementById('cust-type').value,
+        status: document.getElementById('cust-status').value,
+        kraPin: document.getElementById('cust-kra').value.trim() || undefined,
+        businessName: document.getElementById('cust-business').value.trim() || undefined,
+        creditLimit: parseInt(document.getElementById('cust-credit-limit').value) || 50000,
+        paymentTerms: parseInt(document.getElementById('cust-terms').value) || 30,
+        address: document.getElementById('cust-address').value.trim() || undefined,
+        notes: document.getElementById('cust-notes').value.trim() || undefined
+      };
+
+      if (!data.name || !data.phone) {
+        showAlert('modal-alert', t('error') + ': ' + t('customerName') + ', ' + t('customerPhone') + ' required', 'danger');
+        return false;
+      }
+
+      let result;
+      if (editingId) {
+        result = await apiFetch(`/customers/${editingId}`, {
+          method: 'PUT',
+          body: JSON.stringify(data)
+        });
+      } else {
+        result = await apiFetch('/customers', {
+          method: 'POST',
+          body: JSON.stringify(data)
+        });
+      }
+
+      if (result?.ok) {
+        showAlert('alert', t('success') + ': ' + (editingId ? t('edit') : t('addCustomer')), 'success');
+        closeModal();
+        loadCustomers();
+      } else {
+        showAlert('modal-alert', result?.data?.msg || t('error'), 'danger');
+      }
+      return false;
+    }
+
+    function viewCustomer(id) {
+      window.location.href = `customer-detail.html?id=${id}`;
+    }
+
+    loadCustomers();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+
+    document.getElementById('customer-modal').addEventListener('click', e => {
+      if (e.target.id === 'customer-modal') closeModal();
+    });
+  </script>
+</body>
+</html>

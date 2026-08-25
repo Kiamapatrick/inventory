@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="appName">StockOS — Reports</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <style>
+    .lang-selector {
+      position: relative;
+    }
+    .lang-selector select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .report-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: var(--radius);
+      flex-wrap: wrap;
+    }
+    .report-tab {
+      background: none; border: none; padding: 10px 16px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .report-tab.active { background: var(--surface); color: var(--text); }
+    .report-panel { display: none; }
+    .report-panel.active { display: block; animation: fadeIn 0.2s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .report-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+    }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+    .filter-row .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-row label { font-size: 11px; color: var(--text-muted); }
+    .filter-row input, .filter-row select { padding: 8px 12px; font-size: 12px; }
+    .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-card-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card-value { font-size: 24px; font-weight: 800; font-family: var(--mono); margin-top: 4px; }
+    .stat-card-value.positive { color: var(--success); }
+    .stat-card-value.negative { color: var(--danger); }
+    .stat-card-value.warning { color: var(--warning); }
+    .timeline { border-left: 2px solid var(--border); padding-left: 16px; margin: 16px 0; }
+    .timeline-item { position: relative; padding: 12px 0 12px 16px; }
+    .timeline-item::before { content: ''; position: absolute; left: -24px; top: 20px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+    .timeline-item.failed::before { background: var(--danger); }
+    .timeline-item.pending::before { background: var(--warning); }
+    .timeline-date { font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
+    .timeline-title { font-weight: 600; margin: 4px 0; }
+    .timeline-details { font-size: 12px; color: var(--text-muted); }
+    .invoice-row { border-bottom: 1px solid var(--border); padding: 12px 0; }
+    .invoice-row:last-child { border-bottom: none; }
+    .invoice-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+    .invoice-number { font-weight: 700; font-size: 14px; }
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 3px; font-size: 10px; font-weight: 700; font-family: var(--mono); }
+    .badge-pending { background: rgba(255,107,53,0.15); color: var(--accent2); }
+    .badge-acknowledged { background: rgba(71,255,160,0.1); color: var(--success); }
+    .badge-failed { background: rgba(255,59,59,0.1); color: var(--danger); }
+    .badge-submitted { background: rgba(14,165,233,0.1); color: var(--accent2); }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="dashboard.html" class="nav-brand">Stock<span>OS</span></a>
+    <div class="nav-links">
+      <a href="dashboard.html" data-i18n="dashboard">Dashboard</a>
+      <a href="inventory.html" data-i18n="inventory">Inventory</a>
+      <a href="sales.html" data-i18n="sales">Sales</a>
+      <a href="stock.html" data-i18n="stockCheck">Stock Check</a>
+      <a href="customers.html" data-i18n="customers">Customers</a>
+      <a href="reports.html" data-i18n="reports" class="active">Reports</a>
+      <a href="logs.html" data-i18n="logs">Logs</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-selector">
+        <select id="language-selector" aria-label="Language">
+          <option value="en" data-i18n="english">English</option>
+          <option value="sw" data-i18n="kiswahili">Kiswahili</option>
+        </select>
+      </div>
+      <div class="nav-user">
+        <span id="nav-username"></span>
+        <span id="nav-role" class="role-badge"></span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="logout">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-title" data-i18n="reports">Reports</div>
+      <div class="page-sub" data-i18n="reportsSub">Z-Reports, VAT Returns, TIMS Audit & Receivables</div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="report-tabs">
+      <button class="report-tab active" onclick="switchReport('zreport')" data-i18n="zReport">Z-Report</button>
+      <button class="report-tab" onclick="switchReport('vatreturn')" data-i18n="vatReturn">VAT Return</button>
+      <button class="report-tab" onclick="switchReport('tims')" data-i18n="timsAudit">TIMS Audit</button>
+      <button class="report-tab" onclick="switchReport('receivables')" data-i18n="receivables">Receivables</button>
+      <button class="report-tab" onclick="switchReport('salessummary')" data-i18n="salesSummary">Sales Summary</button>
+    </div>
+
+    <!-- Z-REPORT PANEL -->
+    <div class="report-panel active" id="panel-zreport">
+      <div class="report-header">
+        <div>
+          <div class="section-title" data-i18n="zReport">Daily Z-Report</div>
+        </div>
+        <div class="filter-row">
+          <div class="form-group">
+            <label data-i18n="date">Date</label>
+            <input type="date" id="zreport-date" onchange="loadZReport()">
+          </div>
+          <button class="btn btn-primary" onclick="loadZReport()" data-i18n="applyFilter">Generate</button>
+        </div>
+      </div>
+
+      <div class="stat-cards" id="zreport-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalInvoices">Total Invoices</div>
+          <div class="stat-card-value" id="zr-invoices">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalSales">Total Sales</div>
+          <div class="stat-card-value positive" id="zr-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="outputVat">VAT Collected</div>
+          <div class="stat-card-value" id="zr-vat">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="cashSales">Cash Sales</div>
+          <div class="stat-card-value positive" id="zr-cash">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="creditSales">Credit Sales</div>
+          <div class="stat-card-value warning" id="zr-credit">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="cancelledInvoices">Cancelled</div>
+          <div class="stat-card-value negative" id="zr-cancelled">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="timsReport">TIMS Z-Report</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="timsReport">Field</th>
+                <th data-i18n="value">Value</th>
+              </tr>
+            </thead>
+            <tbody id="zreport-tims-body">
+              <tr><td colspan="2"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="invoices">Invoices for Date</div>
+        <div id="zreport-invoices"></div>
+      </div>
+    </div>
+
+    <!-- VAT RETURN PANEL -->
+    <div class="report-panel" id="panel-vatreturn">
+      <div class="report-header">
+        <div>
+          <div class="section-title" data-i18n="vatReturn">Monthly VAT Return</div>
+        </div>
+        <div class="filter-row">
+          <div class="form-group">
+            <label data-i18n="period">Month (YYYY-MM)</label>
+            <input type="month" id="vatreturn-month" onchange="loadVatReturn()">
+          </div>
+          <button class="btn btn-primary" onclick="loadVatReturn()" data-i18n="applyFilter">Generate</button>
+        </div>
+      </div>
+
+      <div class="stat-cards" id="vatreturn-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="outputVat">Output VAT Collected</div>
+          <div class="stat-card-value" id="vr-output-vat">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalSales">Taxable Sales</div>
+          <div class="stat-card-value" id="vr-taxable">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="inputVat">Input VAT (Deductible)</div>
+          <div class="stat-card-value positive" id="vr-input-vat">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="creditNotes">Credit Notes VAT</div>
+          <div class="stat-card-value warning" id="vr-credit-notes">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="vatPayable">VAT Payable</div>
+          <div class="stat-card-value negative" id="vr-payable">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="details">Details</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="description">Description</th>
+                <th data-i18n="amount">Amount (KES)</th>
+              </tr>
+            </thead>
+            <tbody id="vatreturn-details">
+              <tr><td colspan="2"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMS AUDIT PANEL -->
+    <div class="report-panel" id="panel-tims">
+      <div class="report-header">
+        <div>
+          <div class="section-title" data-i18n="timsAudit">TIMS Audit Log</div>
+        </div>
+        <div class="filter-row">
+          <div class="form-group">
+            <label data-i18n="fromDate">From</label>
+            <input type="date" id="tims-from" onchange="loadTimsAudit()">
+          </div>
+          <div class="form-group">
+            <label data-i18n="toDate">To</label>
+            <input type="date" id="tims-to" onchange="loadTimsAudit()">
+          </div>
+          <div class="form-group">
+            <label data-i18n="status">Status</label>
+            <select id="tims-status" onchange="loadTimsAudit()">
+              <option value="" data-i18n="all">All</option>
+              <option value="pending" data-i18n="pending">Pending</option>
+              <option value="submitted" data-i18n="timsSubmitted">Submitted</option>
+              <option value="acknowledged" data-i18n="timsAcknowledged">Acknowledged</option>
+              <option value="failed" data-i18n="timsFailed">Failed</option>
+              <option value="retry" data-i18n="retry">Retry</option>
+            </select>
+          </div>
+          <button class="btn btn-secondary" onclick="loadTimsAudit()" data-i18n="refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div class="stat-cards" id="tims-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalInvoices">Total Submissions</div>
+          <div class="stat-card-value" id="tims-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="timsAcknowledged">Acknowledged</div>
+          <div class="stat-card-value positive" id="tims-acked">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="timsFailed">Failed</div>
+          <div class="stat-card-value negative" id="tims-failed">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="timsPending">Pending</div>
+          <div class="stat-card-value warning" id="tims-pending">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="timsAudit">Submission Timeline</div>
+        <div class="timeline" id="tims-timeline">
+          <div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECEIVABLES PANEL -->
+    <div class="report-panel" id="panel-receivables">
+      <div class="report-header">
+        <div>
+          <div class="section-title" data-i18n="receivables">Outstanding Receivables</div>
+        </div>
+        <div class="filter-row">
+          <div class="form-group">
+            <label data-i18n="fromDate">From</label>
+            <input type="date" id="recv-from" onchange="loadReceivables()">
+          </div>
+          <div class="form-group">
+            <label data-i18n="toDate">To</label>
+            <input type="date" id="recv-to" onchange="loadReceivables()">
+          </div>
+          <button class="btn btn-secondary" onclick="loadReceivables()" data-i18n="refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div class="stat-cards" id="recv-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalOutstanding">Total Outstanding</div>
+          <div class="stat-card-value negative" id="recv-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="current">Current (Not Due)</div>
+          <div class="stat-card-value positive" id="recv-current">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="days1_30">1-30 Days Overdue</div>
+          <div class="stat-card-value warning" id="recv-30">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="days31_60">31-60 Days</div>
+          <div class="stat-card-value warning" id="recv-60">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="days61_90">61-90 Days</div>
+          <div class="stat-card-value negative" id="recv-90">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="over90">Over 90 Days</div>
+          <div class="stat-card-value negative" id="recv-over90">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="customerCount">Customers</div>
+          <div class="stat-card-value" id="recv-customers">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="customers">Customer Breakdown</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="customerName">Customer</th>
+                <th data-i18n="customerType">Type</th>
+                <th data-i18n="totalOutstanding">Total Outstanding</th>
+                <th data-i18n="overdue">Overdue Amount</th>
+                <th data-i18n="invoices">Invoices</th>
+                <th data-i18n="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="recv-customers-body">
+              <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALES SUMMARY PANEL -->
+    <div class="report-panel" id="panel-salessummary">
+      <div class="report-header">
+        <div>
+          <div class="section-title" data-i18n="salesSummary">Sales Summary</div>
+        </div>
+        <div class="filter-row">
+          <div class="form-group">
+            <label data-i18n="fromDate">From</label>
+            <input type="date" id="ss-from" onchange="loadSalesSummary()">
+          </div>
+          <div class="form-group">
+            <label data-i18n="toDate">To</label>
+            <input type="date" id="ss-to" onchange="loadSalesSummary()">
+          </div>
+          <div class="form-group">
+            <label data-i18n="groupBy">Group By</label>
+            <select id="ss-group" onchange="loadSalesSummary()">
+              <option value="day" data-i18n="groupByDay">Day</option>
+              <option value="week" data-i18n="groupByWeek">Week</option>
+              <option value="month" data-i18n="groupByMonth">Month</option>
+            </select>
+          </div>
+          <button class="btn btn-secondary" onclick="loadSalesSummary()" data-i18n="refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div class="stat-cards" id="ss-stats">
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="totalSales">Total Revenue</div>
+          <div class="stat-card-value positive" id="ss-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="outputVat">Total VAT</div>
+          <div class="stat-card-value" id="ss-vat">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="cashSales">Cash Sales</div>
+          <div class="stat-card-value positive" id="ss-cash">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-title" data-i18n="creditSales">Credit Sales</div>
+          <div class="stat-card-value warning" id="ss-credit">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" data-i18n="details">Period Breakdown</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="period">Period</th>
+                <th data-i18n="totalInvoices">Invoices</th>
+                <th data-i18n="totalSales">Revenue</th>
+                <th data-i18n="outputVat">VAT</th>
+                <th data-i18n="cashSales">Cash</th>
+                <th data-i18n="creditSales">Credit</th>
+              </tr>
+            </thead>
+            <tbody id="ss-breakdown">
+              <tr><td colspan="6"><div class="loading"><div class="spinner"></div> <span data-i18n="loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/i18n.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error();
+    setupNav();
+
+    let currentReport = 'zreport';
+
+    function switchReport(report) {
+      currentReport = report;
+      document.querySelectorAll('.report-tab').forEach(b => b.classList.toggle('active', b.onclick.toString().includes(report)));
+      document.querySelectorAll('.report-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${report}`));
+      
+      // Set default dates
+      if (report === 'zreport' && !document.getElementById('zreport-date').value) {
+        document.getElementById('zreport-date').value = new Date().toISOString().split('T')[0];
+        loadZReport();
+      } else if (report === 'vatreturn' && !document.getElementById('vatreturn-month').value) {
+        document.getElementById('vatreturn-month').value = new Date().toISOString().slice(0, 7);
+        loadVatReturn();
+      } else if (report === 'tims') {
+        loadTimsAudit();
+      } else if (report === 'receivables') {
+        loadReceivables();
+      } else if (report === 'salessummary') {
+        if (!document.getElementById('ss-from').value) {
+          const d = new Date();
+          d.setDate(d.getDate() - 30);
+          document.getElementById('ss-from').value = d.toISOString().split('T')[0];
+          document.getElementById('ss-to').value = new Date().toISOString().split('T')[0];
+        }
+        loadSalesSummary();
+      }
+    }
+
+    async function loadZReport() {
+      const date = document.getElementById('zreport-date').value || new Date().toISOString().split('T')[0];
+      const result = await apiFetch(`/reports/z-report?date=${date}`);
+      
+      if (result?.ok) {
+        const { summary, byPaymentMode, timsReport, invoices } = result.data;
+        document.getElementById('zr-invoices').textContent = summary.totalInvoices;
+        document.getElementById('zr-total').textContent = formatMoney(summary.total);
+        document.getElementById('zr-vat').textContent = formatMoney(summary.vat);
+        document.getElementById('zr-cash').textContent = formatMoney(byPaymentMode.cash);
+        document.getElementById('zr-credit').textContent = formatMoney(byPaymentMode.credit);
+        document.getElementById('zr-cancelled').textContent = summary.cancelledInvoices;
+
+        // TIMS Report
+        const timsBody = document.getElementById('zreport-tims-body');
+        if (timsReport) {
+          timsBody.innerHTML = `
+            <tr><td>ETR Serial</td><td class="mono">${timsReport.etrSerial || '—'}</td></tr>
+            <tr><td>Total Sales (TIMS)</td><td class="mono">${formatMoney(timsReport.totalSales)}</td></tr>
+            <tr><td>Total VAT (TIMS)</td><td class="mono">${formatMoney(timsReport.totalVat)}</td></tr>
+            <tr><td>Total Invoices (TIMS)</td><td>${timsReport.totalInvoices}</td></tr>
+            <tr><td>Cancelled (TIMS)</td><td>${timsReport.cancelledInvoices}</td></tr>
+            <tr><td>Generated At</td><td class="mono">${timsReport.generatedAt ? formatDate(timsReport.generatedAt) : '—'}</td></tr>
+          `;
+        }
+
+        // Invoices
+        const invContainer = document.getElementById('zreport-invoices');
+        if (invoices && invoices.length > 0) {
+          invContainer.innerHTML = invoices.map(inv => `
+            <div class="invoice-row">
+              <div class="invoice-header">
+                <span class="invoice-number">${inv.invoiceNumber}</span>
+                <span class="badge badge-${inv.timsStatus === 'acknowledged' ? 'acknowledged' : inv.timsStatus === 'failed' ? 'failed' : 'pending'}">${inv.timsStatus}</span>
+              </div>
+              <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted);">
+                <span>${inv.customerName || 'Walk-in'}</span>
+                <span>${formatMoney(inv.totalAmount)}</span>
+                <span class="mono">${formatDate(inv.createdAt)}</span>
+                ${inv.timsInvoiceNumber ? `<span>TIMS: ${inv.timsInvoiceNumber}</span>` : ''}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          invContainer.innerHTML = `<div class="empty-state"><p data-i18n="noInvoices">No invoices for this date</p></div>`;
+        }
+      }
+    }
+
+    async function loadVatReturn() {
+      const month = document.getElementById('vatreturn-month').value || new Date().toISOString().slice(0, 7);
+      const result = await apiFetch(`/reports/vat-return?month=${month}`);
+      
+      if (result?.ok) {
+        const { outputTax, inputTax, creditNotes, vatPayable } = result.data;
+        document.getElementById('vr-output-vat').textContent = formatMoney(outputTax.vatCollected);
+        document.getElementById('vr-taxable').textContent = formatMoney(outputTax.taxableSales);
+        document.getElementById('vr-input-vat').textContent = formatMoney(inputTax.deductibleVat);
+        document.getElementById('vr-credit-notes').textContent = formatMoney(creditNotes.vat);
+        document.getElementById('vr-payable').textContent = formatMoney(vatPayable);
+
+        const details = document.getElementById('vatreturn-details');
+        details.innerHTML = `
+          <tr><td>Taxable Sales (Excl. VAT)</td><td class="mono">${formatMoney(outputTax.taxableSales)}</td></tr>
+          <tr><td>Output VAT Collected (16%)</td><td class="mono">${formatMoney(outputTax.vatCollected)}</td></tr>
+          <tr><td>Less: Credit Notes VAT</td><td class="mono text-danger">${formatMoney(creditNotes.vat)}</td></tr>
+          <tr><td>Net Output VAT</td><td class="mono">${formatMoney(outputTax.vatCollected - creditNotes.vat)}</td></tr>
+          <tr><td>Less: Input VAT Deductible</td><td class="mono text-success">${formatMoney(inputTax.deductibleVat)}</td></tr>
+          <tr style="border-top: 2px solid var(--border); font-weight: 700;"><td>VAT Payable / (Refundable)</td><td class="mono ${vatPayable >= 0 ? 'text-danger' : 'text-success'}">${formatMoney(vatPayable)}</td></tr>
+        `;
+      }
+    }
+
+    async function loadTimsAudit() {
+      const from = document.getElementById('tims-from').value;
+      const to = document.getElementById('tims-to').value;
+      const status = document.getElementById('tims-status').value;
+      
+      let url = `/reports/tims-audit?limit=100`;
+      if (from) url += `&from=${from}`;
+      if (to) url += `&to=${to}`;
+      if (status) url += `&status=${status}`;
+
+      const result = await apiFetch(url);
+      
+      if (result?.ok) {
+        const { submissions } = result.data;
+        
+        // Stats
+        const stats = submissions.reduce((acc, s) => {
+          acc[s.status] = (acc[s.status] || 0) + 1;
+          return acc;
+        }, {});
+        
+        document.getElementById('tims-total').textContent = submissions.length;
+        document.getElementById('tims-acked').textContent = stats.acknowledged || 0;
+        document.getElementById('tims-failed').textContent = stats.failed || 0;
+        document.getElementById('tims-pending').textContent = (stats.pending || 0) + (stats.submitted || 0);
+
+        // Timeline
+        const timeline = document.getElementById('tims-timeline');
+        if (!submissions.length) {
+          timeline.innerHTML = `<div class="empty-state"><p data-i18n="noReminders">No submissions in period</p></div>`;
+          return;
+        }
+
+        timeline.innerHTML = submissions.map(s => `
+          <div class="timeline-item ${s.status}">
+            <div class="timeline-date">${formatDate(s.createdAt)}</div>
+            <div class="timeline-title">${s.invoiceId?.invoiceNumber || 'Unknown'} <span class="badge badge-${s.status === 'acknowledged' ? 'acknowledged' : s.status === 'failed' ? 'failed' : s.status === 'pending' ? 'pending' : 'submitted'}">${s.status}</span></div>
+            <div class="timeline-details">
+              ${s.invoiceId?.customerId?.name ? `Customer: ${s.invoiceId.customerId.name}` : ''}
+              ${s.invoiceId?.timsInvoiceNumber ? ` | TIMS: ${s.invoiceId.timsInvoiceNumber}` : ''}
+              ${s.error ? ` | Error: ${s.error}` : ''}
+              ${s.attempt > 1 ? ` | Attempt ${s.attempt}/${s.maxAttempts}` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function loadReceivables() {
+      const from = document.getElementById('recv-from').value;
+      const to = document.getElementById('recv-to').value;
+      
+      let url = `/reports/receivables`;
+      const params = [];
+      if (from) params.push(`from=${from}`);
+      if (to) params.push(`to=${to}`);
+      if (params.length) url += '?' + params.join('&');
+
+      const result = await apiFetch(url);
+      
+      if (result?.ok) {
+        const { aging, totalOutstanding, customerCount, customers } = result.data;
+        
+        document.getElementById('recv-total').textContent = formatMoney(totalOutstanding);
+        document.getElementById('recv-current').textContent = formatMoney(aging.current);
+        document.getElementById('recv-30').textContent = formatMoney(aging.days1_30);
+        document.getElementById('recv-60').textContent = formatMoney(aging.days31_60);
+        document.getElementById('recv-90').textContent = formatMoney(aging.days61_90);
+        document.getElementById('recv-over90').textContent = formatMoney(aging.over90);
+        document.getElementById('recv-customers').textContent = customerCount;
+
+        const tbody = document.getElementById('recv-customers-body');
+        if (!customers.length) {
+          tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><p data-i18n="noCustomers">No outstanding receivables</p></div></td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = customers.map(c => `
+          <tr>
+            <td><strong>${c.customer.name}</strong><br><small class="mono" style="color:var(--text-muted)">${c.customer.phone}</small></td>
+            <td><span class="badge badge-${c.customer.type === 'wholesale' ? 'badge-wholesale' : 'badge-retail'}">${t(c.customer.type === 'wholesale' ? 'typeWholesale' : 'typeRetail')}</span></td>
+            <td class="mono text-danger">${formatMoney(c.totalOutstanding)}</td>
+            <td class="mono text-danger">${formatMoney(c.overdueAmount)}</td>
+            <td>${c.invoices.length}</td>
+            <td>
+              <a href="customer-detail.html?id=${c.customer._id}" class="btn btn-sm btn-secondary" data-i18n="view">View</a>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    async function loadSalesSummary() {
+      const from = document.getElementById('ss-from').value;
+      const to = document.getElementById('ss-to').value;
+      const groupBy = document.getElementById('ss-group').value;
+      
+      let url = `/reports/sales-summary?groupBy=${groupBy}`;
+      if (from) url += `&from=${from}`;
+      if (to) url += `&to=${to}`;
+
+      const result = await apiFetch(url);
+      
+      if (result?.ok) {
+        const { data } = result.data;
+        
+        let totalRevenue = 0, totalVat = 0, totalCash = 0, totalCredit = 0;
+        
+        const tbody = document.getElementById('ss-breakdown');
+        if (!data.length) {
+          tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><p data-i18n="noSales">No sales in period</p></div></td></tr>`;
+        } else {
+          tbody.innerHTML = data.map(d => {
+            totalRevenue += d.total;
+            totalVat += d.vat;
+            totalCash += d.cash;
+            totalCredit += d.credit;
+            return `
+              <tr>
+                <td><strong>${d.period}</strong></td>
+                <td class="mono">${d.invoices}</td>
+                <td class="mono positive">${formatMoney(d.total)}</td>
+                <td class="mono">${formatMoney(d.vat)}</td>
+                <td class="mono positive">${formatMoney(d.cash)}</td>
+                <td class="mono warning">${formatMoney(d.credit)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        document.getElementById('ss-total').textContent = formatMoney(totalRevenue);
+        document.getElementById('ss-vat').textContent = formatMoney(totalVat);
+        document.getElementById('ss-cash').textContent = formatMoney(totalCash);
+        document.getElementById('ss-credit').textContent = formatMoney(totalCredit);
+      }
+    }
+
+    // Initialize default dates
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = new Date().toISOString().split('T')[0];
+      const month = new Date().toISOString().slice(0, 7);
+      const thirtyDaysAgo = new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0];
+      
+      document.getElementById('zreport-date').value = today;
+      document.getElementById('vatreturn-month').value = month;
+      document.getElementById('ss-from').value = thirtyDaysAgo;
+      document.getElementById('ss-to').value = today;
+      
+      loadZReport();
+      initI18n();
+      registerServiceWorker();
+      checkOnlineStatus();
+    });
+  </script>
+</body>
+</html>

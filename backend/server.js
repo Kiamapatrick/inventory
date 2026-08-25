@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const reminders = require('./services/reminders');
 
 const app = express();
 
@@ -17,6 +18,14 @@ app.use('/api/stock', require('./routes/stockRoutes'));
 app.use('/api/logs', require('./routes/logRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/whatsapp', require('./routes/whatsappRoutes'));
+app.use('/api/customers', require('./routes/customerRoutes'));
+app.use('/api/credit', require('./routes/creditRoutes'));
+app.use('/api/invoices', require('./routes/invoiceRoutes'));
+app.use('/api/tims', require('./routes/timsRoutes'));
+app.use('/api/reports', require('./routes/reportRoutes'));
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  reminders.start();
+});

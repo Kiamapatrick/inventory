@@ -28,7 +28,6 @@ const paymentSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 
-paymentSchema.index({ reference: 1 });
 paymentSchema.index({ 'metadata.userId': 1 });
 paymentSchema.index({ status: 1 });
 
