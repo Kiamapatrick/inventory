@@ -122,13 +122,13 @@ exports.verifyPayment = async (req, res) => {
 exports.paystackWebhook = async (req, res) => {
   try {
     const signature = req.headers['x-paystack-signature'];
-    const payload = JSON.stringify(req.body);
+    const payload = req.body;
 
-    if (!paystack.verifyWebhookSignature(payload, signature)) {
+    if (!await paystack.verifyWebhookSignature(payload, signature)) {
       return res.status(400).send('Invalid signature');
     }
 
-    const event = req.body;
+    const event = JSON.parse(payload.toString());
     if (event.event === 'charge.success') {
       const reference = event.data.reference;
       const payment = await Payment.findOne({ reference });

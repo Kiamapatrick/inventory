@@ -53,7 +53,7 @@ class PaystackService {
   async verifyWebhookSignature(payload, signature) {
     const crypto = require('crypto');
     const hash = crypto
-      .createHmac('sha512', this.webhookSecret)
+      .createHmac('sha512', this.secretKey)
       .update(payload)
       .digest('hex');
     return hash === signature;
