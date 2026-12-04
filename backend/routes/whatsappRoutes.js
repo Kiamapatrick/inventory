@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const whatsapp = require('../services/whatsapp');
+const auth = require('../middleware/authMiddleware');
+const { requireRole } = require('../middleware/authMiddleware');
 
 router.get('/webhook', (req, res) => {
   const mode = req.query['hub.mode'];
@@ -21,7 +23,7 @@ router.post('/webhook', (req, res) => {
   res.sendStatus(200);
 });
 
-router.post('/send-receipt', async (req, res) => {
+router.post('/send-receipt', auth, async (req, res) => {
   try {
     const { phone, receiptData } = req.body;
     const result = await whatsapp.sendReceipt(phone, receiptData);
@@ -31,7 +33,7 @@ router.post('/send-receipt', async (req, res) => {
   }
 });
 
-router.post('/send-alert', async (req, res) => {
+router.post('/send-alert', auth, requireRole('owner'), async (req, res) => {
   try {
     const { phone, alertData } = req.body;
     const result = await whatsapp.sendStockAlert(phone, alertData);

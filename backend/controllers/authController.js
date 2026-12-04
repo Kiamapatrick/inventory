@@ -4,13 +4,31 @@ const User = require('../models/User');
 
 exports.register = async (req, res) => {
   try {
-    const { username, password, role } = req.body;
+    const { username, password } = req.body;
 
     const existing = await User.findOne({ username });
     if (existing) return res.status(400).json({ msg: 'Username already exists' });
 
+    const userCount = await User.countDocuments();
+    let userRole;
+    let userId = req.user?.id;
+
+    if (userCount === 0) {
+      userRole = 'owner';
+    } else {
+      if (!req.user || req.user.role !== 'owner') {
+        return res.status(403).json({ msg: 'Only owners can create users' });
+      }
+      userRole = 'staff';
+    }
+
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, password: hashed, role: role || 'staff' });
+    const user = await User.create({ username, password: hashed, role: userRole });
+
+    // If owner creating staff, don't return a token that would overwrite their session
+    if (userCount > 0 && req.user?.role === 'owner') {
+      return res.json({ msg: 'Staff user created', user: { id: user._id, username: user.username, role: user.role } });
+    }
 
     const token = jwt.sign(
       { id: user._id, username: user.username, role: user.role },
@@ -19,6 +37,15 @@ exports.register = async (req, res) => {
     );
 
     res.json({ token, user: { id: user._id, username: user.username, role: user.role } });
+  } catch (err) {
+    res.status(500).json({ msg: 'Server error', error: err.message });
+  }
+};
+
+exports.getStatus = async (req, res) => {
+  try {
+    const userCount = await User.countDocuments();
+    res.json({ hasUsers: userCount > 0 });
   } catch (err) {
     res.status(500).json({ msg: 'Server error', error: err.message });
   }

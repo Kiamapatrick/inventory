@@ -4,12 +4,16 @@ const cors = require('cors');
 const connectDB = require('./config/db');
 const reminders = require('./services/reminders');
 const smartAlerts = require('./services/smartAlerts');
+const { paystackWebhook } = require('./controllers/paymentController');
 
 const app = express();
 
 connectDB();
 
 app.use(cors());
+
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), paystackWebhook);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

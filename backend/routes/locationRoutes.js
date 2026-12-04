@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/authMiddleware');
+const { requireRole } = require('../middleware/authMiddleware');
 const {
   createLocation,
   getLocations,
@@ -10,11 +11,11 @@ const {
   getLocationStock
 } = require('../controllers/locationController');
 
-router.post('/', auth, createLocation);
+router.post('/', auth, requireRole('owner'), createLocation);
 router.get('/', auth, getLocations);
 router.get('/:id', auth, getLocation);
 router.get('/:id/stock', auth, getLocationStock);
-router.put('/:id', auth, updateLocation);
-router.delete('/:id', auth, deleteLocation);
+router.put('/:id', auth, requireRole('owner'), updateLocation);
+router.delete('/:id', auth, requireRole('owner'), deleteLocation);
 
 module.exports = router;
